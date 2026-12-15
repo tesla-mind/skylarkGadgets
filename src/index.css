@@ -1,0 +1,101 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #f3f8fc;
+  --surface: #ffffff;
+  --surface-2: #e8f1fa;
+  --text: #0f1b33;
+  --muted: #5a6b88;
+  --line: rgba(15, 27, 51, 0.12);
+  --blue: #1456f0;
+  --navy: #0b2559;
+  --amber: #f5a01a;
+  --accent-pop: #1456f0;
+  --accent-pop-text: #ffffff;
+}
+:root[data-theme="dark"] {
+  --bg: #070d19;
+  --surface: #10192b;
+  --surface-2: #16223a;
+  --text: #eef3ff;
+  --muted: #93a4c7;
+  --line: rgba(255, 255, 255, 0.11);
+  --blue: #3b76ff;
+  --navy: #0b2559;
+  --amber: #f5a01a;
+  --accent-pop: #d9f94b;
+  --accent-pop-text: #070d19;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: "Nunito Sans", system-ui, sans-serif;
+  overflow-x: hidden;
+  transition: background-color 0.35s ease, color 0.35s ease;
+}
+
+::-webkit-scrollbar { width: 8px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(120, 140, 180, 0.3); border-radius: 99px; }
+
+#splash-curtain {
+  position: fixed; inset: 0; z-index: 100;
+  background: radial-gradient(circle at 50% 42%, #132b5e 0%, #070d19 72%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
+  transition: transform 0.85s cubic-bezier(0.76, 0, 0.24, 1), opacity 0.6s ease;
+}
+#splash-curtain.dismissed { transform: translateY(-102%); pointer-events: none; }
+.splash-grid {
+  position: absolute; inset: -20%;
+  background-image: linear-gradient(to right, rgba(59, 118, 255, 0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(59, 118, 255, 0.14) 1px, transparent 1px);
+  background-size: 48px 48px;
+  transform: perspective(500px) rotateX(55deg) translateY(0);
+  animation: gridScroll 4s linear infinite;
+}
+@keyframes gridScroll {
+  0% { transform: perspective(500px) rotateX(55deg) translateY(0); }
+  100% { transform: perspective(500px) rotateX(55deg) translateY(48px); }
+}
+.splash-gadget-drop { animation: gadgetDrop 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards; filter: drop-shadow(0 25px 45px rgba(20, 86, 240, 0.55)); }
+@keyframes gadgetDrop {
+  0% { opacity: 0; transform: translateY(-140px) scale(0.65) rotate(-18deg); }
+  65% { opacity: 1; transform: translateY(10px) scale(1.04) rotate(3deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+}
+.splash-wordmark { overflow: hidden; }
+.splash-wordmark span { display: inline-block; transform: translateY(115%); animation: wordRise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.35s forwards; }
+@keyframes wordRise { to { transform: translateY(0); } }
+.splash-progress { width: 180px; height: 3px; background: rgba(255,255,255,0.15); border-radius: 99px; overflow: hidden; margin-top: 22px; }
+.splash-progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #3b76ff, #f5a01a, #d9f94b); animation: loadFill 1.85s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+@keyframes loadFill { to { width: 100%; } }
+
+.spatial-stage { perspective: 1100px; }
+.spatial-card-3d { transform-style: preserve-3d; transition: transform 0.18s ease-out, box-shadow 0.3s ease; }
+.float-slow { animation: floatY 5.5s ease-in-out infinite; }
+.float-delayed { animation: floatY 6.2s ease-in-out 1.4s infinite; }
+@keyframes floatY { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-10px); } }
+.portal-glow { background: radial-gradient(ellipse at center, rgba(20, 86, 240, 0.35) 0%, rgba(245, 160, 26, 0.12) 45%, transparent 72%); }
+
+.product-card { background-color: var(--surface); border: 1px solid var(--line); transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.28s ease; }
+.product-card:hover { transform: translateY(-5px); border-color: var(--blue); box-shadow: 0 18px 36px -12px rgba(20, 86, 240, 0.22); }
+.product-card:hover .card-svg-wrap { transform: scale(1.07) rotate(-2deg); }
+.card-svg-wrap { transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+
+.inspect-stage { perspective: 1200px; touch-action: none; cursor: grab; }
+.inspect-stage:active { cursor: grabbing; }
+.inspect-object { transform-style: preserve-3d; transition: transform 0.12s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
