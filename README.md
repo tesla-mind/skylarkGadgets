@@ -1,2 +1,3 @@
 #SKYLARK PLACE GADGETS
+
 Skylark’s Place Gadgets is a responsive, single-page storefront for browsing verified UK-used and brand-new phones, laptops, audio gear, and accessories. Customers can search and filter the catalog, preview products with color and bundle options, add items to a shopping bag, apply promo codes, and view their order total. Orders are placed through a prefilled WhatsApp message. The storefront also features light and dark themes, an animated welcome splash, product artwork, delivery information, and store contact links. Built with React, Vite, Tailwind CSS, and Zustand, it uses mock data and service layers designed to be connected to an API later.
