@@ -15,7 +15,7 @@ export function ProductCard({ product, category, swatches, selectedColor, onSele
   }
   const swatch = swatches.find((entry) => entry.id === selectedColor) || swatches[0]
   return (
-    <motion.article data-testid="product-card" className="product-card rounded-3xl overflow-hidden flex flex-col group" initial={{ opacity: 0, scale: 0.5 }}
+    <motion.article data-testid="product-card" className="product-card rounded-3xl overflow-hidden flex flex-col group" initial={{ opacity: 0, scale: 0.8 }}
 whileInView={{ opacity: 1, scale: 1 }}
 viewport={{ once:true, amount: 0.2 }}
 transition={{ duration: 0.5, ease: "easeOut" }}>
