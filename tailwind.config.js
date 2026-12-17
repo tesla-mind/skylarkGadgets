@@ -6,7 +6,7 @@ export default {
     extend: {
       fontFamily: {
         display: ['Anton', 'Impact', 'sans-serif'],
-        sans: ['"Nunito Sans"', 'system-ui', 'sans-serif'],
+        sans: ['"Outfit Regular"', '"Cairo Regular"', '"Helvetica Neue"', 'Helvetica', 'Arial', 'sans-serif'],
       },
       colors: {
         skylark: {

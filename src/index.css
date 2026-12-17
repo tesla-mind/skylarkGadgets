@@ -2,8 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: "Outfit Regular";
+  src: url("https://ng.oraimo.com/font/Outfit-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Outfit Medium";
+  src: url("https://ng.oraimo.com/font/Outfit-Medium.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Outfit SemiBold";
+  src: url("https://ng.oraimo.com/font/Outfit-SemiBold.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Outfit Bold";
+  src: url("https://ng.oraimo.com/font/Outfit-Bold.ttf") format("truetype");
+  font-display: swap;
+}
+
 :root {
-  --bg: #f3f8fc;
+  --bg: #ffffff;
   --surface: #ffffff;
   --surface-2: #e8f1fa;
   --text: #0f1b33;
@@ -35,7 +56,7 @@ body {
   margin: 0;
   background-color: var(--bg);
   color: var(--text);
-  font-family: "Nunito Sans", system-ui, sans-serif;
+  font-family: "Outfit Regular", "Cairo Regular", "Helvetica Neue", Helvetica, Arial, sans-serif;
   overflow-x: hidden;
   transition: background-color 0.35s ease, color 0.35s ease;
 }

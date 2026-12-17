@@ -1,5 +1,18 @@
 import { create } from 'zustand'
 import { productService } from '../services/productService.js'
+import { SEARCH_MODE } from '../config/env.js'
+import { filterProducts } from '../utils/filterProducts.js'
+
+let latestSearchRequest = 0
+
+export const selectFilteredProducts = (state) => (
+  SEARCH_MODE === 'client'
+    ? filterProducts(state.products, {
+      query: state.searchQuery.trim().toLowerCase(),
+      categoryId: state.activeCategory,
+    })
+    : state.products
+)
 
 export const useCatalogStore = create((set, get) => ({
   products: [],
@@ -10,7 +23,7 @@ export const useCatalogStore = create((set, get) => ({
   activeCategory: 'all',
   searchQuery: '',
   cardColors: {},
-  loadCatalog: async () => {
+  loadProducts: async () => {
     set({ loading: true, error: null })
     try {
       const [products, categories, swatches] = await Promise.all([
@@ -26,18 +39,23 @@ export const useCatalogStore = create((set, get) => ({
       set({ loading: false, error: error.message || 'Unable to load gadgets.' })
     }
   },
-  setCategory: (activeCategory) => set({ activeCategory }),
+  setActiveCategory: (activeCategory) => set({ activeCategory }),
   setSearchQuery: (searchQuery) => set({ searchQuery }),
   setCardColor: (productId, colorId) => set((state) => ({
     cardColors: { ...state.cardColors, [productId]: colorId },
   })),
   resetFilters: () => set({ activeCategory: 'all', searchQuery: '' }),
-  filteredProducts: () => {
-    const state = get()
-    const query = state.searchQuery.trim().toLowerCase()
-    return state.products.filter((product) =>
-      (state.activeCategory === 'all' || product.categoryId === state.activeCategory)
-      && product.name.toLowerCase().includes(query),
-    )
+  runServerSearch: async ({ query = get().searchQuery, categoryId = get().activeCategory } = {}) => {
+    if (SEARCH_MODE !== 'server') return
+    const requestId = ++latestSearchRequest
+    set({ loading: true, error: null })
+    try {
+      const result = await productService.searchProducts({ query: query.trim().toLowerCase(), categoryId })
+      if (requestId === latestSearchRequest) set({ products: result.items, loading: false })
+    } catch (error) {
+      if (requestId === latestSearchRequest) {
+        set({ loading: false, error: error.message || 'Unable to search gadgets.' })
+      }
+    }
   },
 }))

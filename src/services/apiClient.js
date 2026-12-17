@@ -8,3 +8,8 @@ export async function apiClient(path, options = {}) {
   if (!response.ok) throw new Error(`API request failed: ${response.status}`)
   return response.json()
 }
+
+apiClient.get = (path, params = {}) => {
+  const query = new URLSearchParams(params).toString()
+  return apiClient(query ? `${path}?${query}` : path)
+}
