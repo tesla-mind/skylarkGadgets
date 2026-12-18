@@ -7,6 +7,7 @@ export default {
       fontFamily: {
         display: ['Anton', 'Impact', 'sans-serif'],
         sans: ['"Outfit Regular"', '"Cairo Regular"', '"Helvetica Neue"', 'Helvetica', 'Arial', 'sans-serif'],
+        admin: ['"DM Sans"', 'Inter', '"Segoe UI"', 'Arial', 'sans-serif'],
       },
       colors: {
         skylark: {
