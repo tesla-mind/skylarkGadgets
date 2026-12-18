@@ -3,10 +3,13 @@ import { isLoggedIn, logout } from "./api";
 import AdminLogin from "./AdminLogin";
 import AdminLayout from "./AdminLayout";
 import ViewPlaceholder from "./ViewPlaceholder";
+import Products from "./Products";
+import ProductForm from "./ProductForm";
 
 export default function AdminApp() {
   const [authed, setAuthed] = useState(isLoggedIn());
   const [view, setView] = useState("overview");
+  const [editingId, setEditingId] = useState(null);
 
   useEffect(() => {
     const prevTitle = document.title;
@@ -21,17 +24,34 @@ export default function AdminApp() {
     };
   }, []);
 
+  const go = (v) => {
+    setEditingId(null);
+    setView(v);
+  };
+  const openForm = (id = null) => {
+    setEditingId(id);
+    setView("form");
+  };
   const handleLogout = () => {
     logout();
     setAuthed(false);
-    setView("overview");
+    go("overview");
   };
+
+  let content;
+  if (view === "products") {
+    content = <Products onAdd={() => openForm()} onEdit={(id) => openForm(id)} />;
+  } else if (view === "form") {
+    content = <ProductForm key={editingId || "new"} productId={editingId} onDone={() => go("products")} />;
+  } else {
+    content = <ViewPlaceholder view={view} />;
+  }
 
   return (
     <div className="fixed inset-0 z-[9999] overflow-auto bg-[#060B17] text-white">
       {authed ? (
-        <AdminLayout view={view} onNavigate={setView} onLogout={handleLogout}>
-          <ViewPlaceholder view={view} />
+        <AdminLayout view={view === "form" ? "products" : view} onNavigate={go} onLogout={handleLogout}>
+          {content}
         </AdminLayout>
       ) : (
         <AdminLogin onSuccess={() => setAuthed(true)} />
