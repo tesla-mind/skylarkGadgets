@@ -39,7 +39,9 @@ async function request(path, options = {}) {
     try {
       const d = await res.json();
       msg = d.message || msg;
-    } catch (e) {}
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
+    }
     throw new Error(msg);
   }
   return res.status === 204 ? null : res.json();
@@ -47,17 +49,22 @@ async function request(path, options = {}) {
 
 /* ---------- dummy storage helpers ---------- */
 function readLocal() {
-  try {
-    return JSON.parse(localStorage.getItem(STORE_KEY)) || [];
-  } catch (e) {
-    return [];
-  }
+  return JSON.parse(localStorage.getItem(STORE_KEY)) || [];
 }
 function writeLocal(list) {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(list));
   } catch (e) {
-    throw new Error("Storage is full. Remove some photos or items.");
+    if (
+      e &&
+      (e.name === "QuotaExceededError" ||
+        e.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+        e.code === 22 ||
+        e.code === 1014)
+    ) {
+      throw new Error("Storage is full. Remove some photos or items.", { cause: e });
+    }
+    throw e;
   }
 }
 function resizeImage(file, max = 800) {

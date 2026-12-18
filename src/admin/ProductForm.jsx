@@ -5,7 +5,7 @@ import { CATEGORIES, CONDITIONS, COLORS, formatNaira } from "./constants";
 const LABEL = "text-xs font-bold uppercase tracking-wider text-[#9AA6C4]";
 const INPUT =
   "mt-2 min-h-[48px] w-full rounded-xl border border-[#2A3A60] bg-[#0A1124] px-3.5 text-sm font-medium text-white placeholder:text-[#9AA6C4] focus:outline-none focus:ring-2 focus:ring-[#DDF94A]";
-const ERR = "mt-1.5 text-xs font-semibold text-[#FB8B04]";
+const ERR = "mt-1.5 text-sm font-semibold text-[#FB8B04] md:text-xs";
 const MAX_PHOTOS = 5;
 
 function pillClass(on) {
@@ -133,18 +133,18 @@ export default function ProductForm({ productId, onDone }) {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-extrabold">
+        <h1 className="text-2xl font-extrabold md:text-3xl">
           {editing ? "Edit " : "Upload "}
           <span className="text-[#DDF94A]">{editing ? "gadget" : "stock"}</span>
         </h1>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={onDone} className="min-h-[48px] rounded-2xl border border-[#2A3A60] bg-[#0F1830] px-5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A]">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+          <button type="button" onClick={onDone} className="min-h-[48px] w-full rounded-2xl border border-[#2A3A60] bg-[#0F1830] px-5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] sm:w-auto">
             Cancel
           </button>
-          <button type="button" disabled={busy || uploading} onClick={() => submit("draft")} className="min-h-[48px] rounded-2xl border border-[#2A3A60] bg-[#0F1830] px-5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] disabled:opacity-60">
+          <button type="button" disabled={busy || uploading} onClick={() => submit("draft")} className="min-h-[48px] w-full rounded-2xl border border-[#2A3A60] bg-[#0F1830] px-5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] disabled:opacity-60 sm:w-auto">
             Save as draft
           </button>
-          <button type="button" disabled={busy || uploading} onClick={() => submit("live")} className="min-h-[48px] rounded-2xl bg-[#DDF94A] px-5 text-[15px] font-bold text-[#0E0F0F] focus:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-60">
+          <button type="button" disabled={busy || uploading} onClick={() => submit("live")} className="min-h-[48px] w-full rounded-2xl bg-[#DDF94A] px-5 text-[15px] font-bold text-[#0E0F0F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] disabled:opacity-60 sm:w-auto">
             {busy ? "Saving…" : "Publish to storefront"}
           </button>
         </div>
@@ -156,8 +156,8 @@ export default function ProductForm({ productId, onDone }) {
         </p>
       )}
 
-      <div className="mt-6 grid items-start gap-6 md:grid-cols-[3fr_2fr]">
-        <div className="rounded-3xl border border-[#1E2A45] bg-[#111A2E] p-6">
+      <div className="mt-6 grid min-w-0 items-start gap-6 md:grid-cols-[3fr_2fr]">
+        <div className="min-w-0 rounded-3xl border border-[#1E2A45] bg-[#111A2E] p-4 sm:p-6">
           <span className={LABEL}>Product photos</span>
           <div
             onDragOver={(e) => e.preventDefault()}
@@ -165,10 +165,10 @@ export default function ProductForm({ productId, onDone }) {
               e.preventDefault();
               addFiles(e.dataTransfer.files);
             }}
-            className="mt-2 flex flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed border-[#2A3A60] bg-[#0A1124] p-8 text-center"
+            className="mt-2 flex flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed border-[#2A3A60] bg-[#0A1124] p-4 text-center sm:p-8"
           >
             <b className="text-base">Drop photos here</b>
-            <span className="text-[13px] font-medium text-[#9AA6C4]">PNG or JPG, up to {MAX_PHOTOS} photos</span>
+            <span className="text-sm font-medium text-[#9AA6C4] sm:text-[13px]">PNG or JPG, up to {MAX_PHOTOS} photos</span>
             <button type="button" disabled={uploading} onClick={() => fileRef.current && fileRef.current.click()} className="mt-2 min-h-[44px] rounded-xl border border-[#2A3A60] bg-[#0F1830] px-4 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] disabled:opacity-60">
               {uploading ? "Uploading…" : "Browse files"}
             </button>
@@ -195,7 +195,7 @@ export default function ProductForm({ productId, onDone }) {
                     type="button"
                     aria-label={`Remove photo ${i + 1}`}
                     onClick={() => setImages((prev) => prev.filter((_, idx) => idx !== i))}
-                    className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#FB8B04] text-sm font-bold text-[#0E0F0F] focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="absolute -right-2 -top-2 flex h-11 w-11 items-center justify-center rounded-full bg-[#FB8B04] text-sm font-bold text-[#0E0F0F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A]"
                   >
                     ×
                   </button>
@@ -210,7 +210,7 @@ export default function ProductForm({ productId, onDone }) {
             {errors.name && <p role="alert" className={ERR}>{errors.name}</p>}
           </div>
 
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <div className="mt-5 grid min-w-0 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="pf-cat" className={LABEL}>Category</label>
               <select id="pf-cat" value={category} onChange={(e) => setCategory(e.target.value)} className={INPUT}>
@@ -246,7 +246,7 @@ export default function ProductForm({ productId, onDone }) {
 
           <div className="mt-5">
             <span className={LABEL}>Finish / colours</span>
-            <div className="mt-2 flex gap-3">
+            <div className="mt-2 flex flex-wrap gap-3">
               {COLORS.map((c) => (
                 <button
                   key={c}
@@ -254,7 +254,7 @@ export default function ProductForm({ productId, onDone }) {
                   aria-label={`Colour ${c}`}
                   aria-pressed={colors.includes(c)}
                   onClick={() => toggleColor(c)}
-                  className={"h-10 w-10 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] " + (colors.includes(c) ? "ring-[3px] ring-[#4B7BFF] ring-offset-2 ring-offset-[#111A2E]" : "")}
+                  className={"h-11 w-11 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] " + (colors.includes(c) ? "ring-[3px] ring-[#4B7BFF] ring-offset-2 ring-offset-[#111A2E]" : "")}
                   style={{ background: c }}
                 />
               ))}
@@ -264,10 +264,10 @@ export default function ProductForm({ productId, onDone }) {
           <div className="mt-5">
             <span className={LABEL}>Options / bundles</span>
             {options.map((o, i) => (
-              <div key={i} className="mt-2 flex flex-wrap items-center gap-2">
-                <input aria-label={`Option ${i + 1} name`} value={o.label} onChange={(e) => updateOption(i, "label", e.target.value)} placeholder="e.g. 512GB" className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-[#2A3A60] bg-[#0A1124] px-3.5 text-sm font-medium text-white placeholder:text-[#9AA6C4] focus:outline-none focus:ring-2 focus:ring-[#DDF94A]" />
-                <input aria-label={`Option ${i + 1} extra price`} inputMode="numeric" value={o.extraPrice} onChange={(e) => updateOption(i, "extraPrice", e.target.value.replace(/\D/g, ""))} placeholder="+₦ extra" className="min-h-[48px] w-32 rounded-xl border border-[#2A3A60] bg-[#0A1124] px-3.5 text-sm font-medium text-white placeholder:text-[#9AA6C4] focus:outline-none focus:ring-2 focus:ring-[#DDF94A]" />
-                <button type="button" onClick={() => setOptions((prev) => prev.filter((_, idx) => idx !== i))} className="min-h-[44px] rounded-xl border border-[#2A3A60] bg-[#0F1830] px-3 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A]">
+              <div key={i} className="mt-2 grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
+                <input aria-label={`Option ${i + 1} name`} value={o.label} onChange={(e) => updateOption(i, "label", e.target.value)} placeholder="e.g. 512GB" className="col-span-2 min-h-[48px] w-full min-w-0 rounded-xl border border-[#2A3A60] bg-[#0A1124] px-3.5 text-sm font-medium text-white placeholder:text-[#9AA6C4] focus:outline-none focus:ring-2 focus:ring-[#DDF94A] sm:col-span-1 sm:flex-1" />
+                <input aria-label={`Option ${i + 1} extra price`} inputMode="numeric" value={o.extraPrice} onChange={(e) => updateOption(i, "extraPrice", e.target.value.replace(/\D/g, ""))} placeholder="+₦ extra" className="min-h-[48px] w-full rounded-xl border border-[#2A3A60] bg-[#0A1124] px-3.5 text-sm font-medium text-white placeholder:text-[#9AA6C4] focus:outline-none focus:ring-2 focus:ring-[#DDF94A] sm:w-32" />
+                <button type="button" onClick={() => setOptions((prev) => prev.filter((_, idx) => idx !== i))} className="min-h-[44px] w-full rounded-xl border border-[#2A3A60] bg-[#0F1830] px-3 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] sm:w-auto">
                   Remove
                 </button>
               </div>
@@ -278,8 +278,8 @@ export default function ProductForm({ productId, onDone }) {
           </div>
         </div>
 
-        <div className="rounded-3xl border border-[#1E2A45] bg-[#111A2E] p-6">
-          <h2 className="mb-3.5 text-xl font-bold">Storefront preview</h2>
+        <div className="min-w-0 rounded-3xl border border-[#1E2A45] bg-[#111A2E] p-4 sm:p-6">
+          <h2 className="mb-3.5 text-2xl font-bold md:text-3xl">Storefront preview</h2>
           <div className="overflow-hidden rounded-2xl border border-[#1E2A45] bg-[#0B1222]">
             <div className="relative flex h-[170px] items-center justify-center bg-[#14203B]">
               <span className="absolute left-3 top-3 rounded-full border border-[#1E2A45] bg-[#0A1124] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide">
@@ -293,19 +293,19 @@ export default function ProductForm({ productId, onDone }) {
             </div>
             <div className="flex flex-col gap-1.5 p-4">
               <div className="text-[11px] font-bold uppercase tracking-wider text-[#9AA6C4]">{category}</div>
-              <div className="text-[17px] font-bold">{name.trim() || "[Product name]"}</div>
+              <div className="min-w-0 break-words text-base font-bold sm:text-[17px]">{name.trim() || "[Product name]"}</div>
               <div className="text-[13px] font-medium text-[#9AA6C4]">Starting at</div>
               <div className="text-xl font-extrabold text-[#4B7BFF]">{price ? formatNaira(price) : "₦ [Price]"}</div>
             </div>
           </div>
-          <p className="my-4 flex items-start gap-2.5 text-[13px] font-medium text-[#C4CCE2]">
+          <p className="my-4 flex items-start gap-2.5 text-sm font-medium text-[#C4CCE2] sm:text-[13px]">
             <span className="mt-1.5 h-2.5 w-2.5 flex-none rounded-full bg-[#FB8B04]" aria-hidden="true" />
             <span>
               Publishing saves this item. The home page loads its products from the store, so only items you publish here appear to shoppers. Drafts stay hidden.
             </span>
           </p>
           {editing && original && (
-            <p className="text-[13px] font-semibold text-[#9AA6C4]">
+            <p className="text-sm font-semibold text-[#9AA6C4] sm:text-[13px]">
               Currently: {original.status === "live" ? "Live on storefront" : "Draft"}
             </p>
           )}

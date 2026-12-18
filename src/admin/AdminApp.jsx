@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { isLoggedIn, logout } from "./api";
 import AdminLogin from "./AdminLogin";
 import AdminLayout from "./AdminLayout";
-import ViewPlaceholder from "./ViewPlaceholder";
+import Overview from "./Overview";
 import Products from "./Products";
 import ProductForm from "./ProductForm";
+import Orders from "./Orders";
 
 export default function AdminApp() {
   const [authed, setAuthed] = useState(isLoggedIn());
@@ -39,12 +40,21 @@ export default function AdminApp() {
   };
 
   let content;
-  if (view === "products") {
+  if (view === "overview") {
+    content = (
+      <Overview
+        onAdd={() => openForm()}
+        onGoProducts={() => go("products")}
+      />
+    );
+  } else if (view === "products") {
     content = <Products onAdd={() => openForm()} onEdit={(id) => openForm(id)} />;
   } else if (view === "form") {
     content = <ProductForm key={editingId || "new"} productId={editingId} onDone={() => go("products")} />;
+  } else if (view === "orders") {
+    content = <Orders />;
   } else {
-    content = <ViewPlaceholder view={view} />;
+    content = null;
   }
 
   return (

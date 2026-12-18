@@ -63,15 +63,15 @@ export default function Products({ onAdd, onEdit }) {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold">
+          <h1 className="text-2xl font-extrabold md:text-3xl">
             Manage <span className="text-[#DDF94A]">gadgets</span>
           </h1>
-          <p className="mt-1 text-[13px] font-medium text-[#9AA6C4]">Showing {liveCount} verified finds</p>
+          <p className="mt-1 text-sm font-medium text-[#9AA6C4] md:text-[13px]">Showing {liveCount} verified finds</p>
         </div>
         <button
           type="button"
           onClick={onAdd}
-          className="min-h-[48px] rounded-2xl bg-[#DDF94A] px-5 text-[15px] font-bold text-[#0E0F0F] focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          className="min-h-[48px] w-full rounded-2xl bg-[#DDF94A] px-5 text-[15px] font-bold text-[#0E0F0F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] sm:w-auto"
         >
           + Add gadget
         </button>
@@ -101,7 +101,7 @@ export default function Products({ onAdd, onEdit }) {
           <button
             type="button"
             onClick={onAdd}
-            className="mt-4 min-h-[48px] rounded-2xl bg-[#DDF94A] px-5 text-[15px] font-bold text-[#0E0F0F] focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="mt-4 min-h-[48px] w-full rounded-2xl bg-[#DDF94A] px-5 text-[15px] font-bold text-[#0E0F0F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] sm:w-auto"
           >
             + Add gadget
           </button>
@@ -109,8 +109,8 @@ export default function Products({ onAdd, onEdit }) {
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
           {shown.map((p) => (
-            <article key={p.id} className="flex overflow-hidden rounded-3xl border border-[#1E2A45] bg-[#111A2E]">
-              <div className="relative flex w-[150px] flex-none items-center justify-center bg-[#14203B] sm:w-[170px]">
+            <article key={p.id} className="flex min-w-0 overflow-hidden rounded-3xl border border-[#1E2A45] bg-[#111A2E]">
+              <div className="relative flex w-[120px] flex-none items-center justify-center bg-[#14203B] sm:w-[170px]">
                 <span className="absolute left-3 top-3 rounded-full border border-[#1E2A45] bg-[#0A1124] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide">
                   {p.condition}
                 </span>
@@ -122,23 +122,23 @@ export default function Products({ onAdd, onEdit }) {
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#9AA6C4]">{p.category}</div>
+                  <div className="min-w-0 break-words text-[11px] font-bold uppercase tracking-wider text-[#9AA6C4]">{p.category}</div>
                   {p.status === "draft" && (
                     <span className="rounded-full bg-[#FB8B04] px-2.5 py-0.5 text-xs font-bold text-[#0E0F0F]">Draft</span>
                   )}
                 </div>
-                <div className="text-[17px] font-bold">{p.name}</div>
+                <div className="min-w-0 break-words text-base font-bold sm:text-[17px]">{p.name}</div>
                 <div className="flex gap-1.5" aria-hidden="true">
                   {(p.colors || []).map((c) => (
                     <i key={c} className="block h-4 w-4 rounded-full" style={{ background: c }} />
                   ))}
                 </div>
-                <div className="text-[13px] font-medium text-[#9AA6C4]">Starting at</div>
+                <div className="text-sm font-medium text-[#9AA6C4] sm:text-[13px]">Starting at</div>
                 <div className="text-xl font-extrabold text-[#4B7BFF]">{formatNaira(p.price)}</div>
-                <div className={"text-xs font-bold " + (p.quantity > 0 ? "text-[#DDF94A]" : "text-[#FB8B04]")}>
+                <div className={"text-sm font-bold md:text-xs " + (p.quantity > 0 ? "text-[#DDF94A]" : "text-[#FB8B04]")}>
                   {p.quantity > 0 ? `In stock · ${p.quantity} left` : "Out of stock"}
                 </div>
-                <div className="mt-auto flex flex-wrap gap-2 pt-2">
+                <div className="mt-auto flex flex-col gap-2 pt-2 sm:flex-row sm:flex-wrap">
                   <button type="button" onClick={() => onEdit(p.id)} className={smallBtn}>Edit</button>
                   <button type="button" onClick={() => toggle(p)} className={smallBtn}>
                     {p.status === "live" ? "Hide" : "Show"}
