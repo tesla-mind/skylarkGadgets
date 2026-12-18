@@ -1,17 +1,71 @@
-import { FiCamera, FiHeadphones, FiMonitor, FiPackage, FiPhone, FiWatch } from "react-icons/fi"
+import { useState } from "react"
+import { FiCamera, FiHeadphones, FiMonitor, FiPhone, FiWatch } from "react-icons/fi"
 import { LuGamepad2, LuDisc3 } from "react-icons/lu"
 
 export function ProductArtwork({ product, className = "w-full h-full" }) {
-  if (product.imageUrl) return <img src={product.imageUrl} alt={product.name} className={`${className} object-contain`} />
-  const type = product.thumb
-  if (type === "watch") return <svg viewBox="0 0 180 140" role="img" aria-label="Smartwatch" className={className}><rect x="63" y="9" width="54" height="122" rx="20" fill="#1A2330" /><rect x="68" y="26" width="44" height="78" rx="13" fill="#E7ECF2" /><circle cx="90" cy="65" r="24" fill="#0B1526" /><circle cx="90" cy="65" r="17" fill="none" stroke="#2563EB" strokeWidth="4" /></svg>
-  if (type === "headphones") return <svg viewBox="0 0 180 140" role="img" aria-label="Headphones" className={className}><path d="M44 75V60C44 28 62 12 90 12C118 12 136 28 136 60V75" fill="none" stroke="#070D17" strokeWidth="13" strokeLinecap="round" /><rect x="36" y="62" width="24" height="53" rx="12" fill="#070D17" /><rect x="120" y="62" width="24" height="53" rx="12" fill="#070D17" /><rect x="43" y="69" width="10" height="38" rx="5" fill="#1F2B3B" /><rect x="127" y="69" width="10" height="38" rx="5" fill="#1F2B3B" /></svg>
-  if (type === "speaker") return <svg viewBox="0 0 180 140" role="img" aria-label="JBL speaker" className={className}><rect x="25" y="48" width="130" height="45" rx="22" fill="#070D17" /><text x="90" y="76" textAnchor="middle" fill="#DCE5F1" fontSize="18" fontFamily="Arial" fontWeight="700">JBL</text></svg>
-  if (type === "airpods") return <svg viewBox="0 0 180 140" role="img" aria-label="AirPods case" className={className}><rect x="57" y="19" width="66" height="102" rx="20" fill="#EDF2F7" stroke="#CBD6E5" /><path d="M57 58H123" stroke="#CBD6E5" /><circle cx="90" cy="92" r="3" fill="#4F8F3A" /></svg>
-  if (type === "iphone") return <svg viewBox="0 0 180 150" role="img" aria-label="iPhone" className={className}><defs><linearGradient id="storefront-phone-screen" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#B56A48" /><stop offset=".55" stopColor="#3A526D" /><stop offset="1" stopColor="#0B1526" /></linearGradient></defs><rect x="56" y="8" width="68" height="134" rx="16" fill="#111827" stroke="#7C8898" /><rect x="61" y="13" width="58" height="124" rx="12" fill="url(#storefront-phone-screen)" /><circle cx="78" cy="30" r="6" fill="#0B1526" /><circle cx="95" cy="30" r="6" fill="#0B1526" /><circle cx="112" cy="30" r="6" fill="#0B1526" /></svg>
-  if (type === "ps5") return <svg viewBox="0 0 180 150" role="img" aria-label="PlayStation 5 console" className={className}><path d="M65 18H115L128 135H52Z" fill="#C7D1DF" /><rect x="58" y="37" width="64" height="98" rx="8" fill="#F7F9FC" /><rect x="79" y="37" width="14" height="98" rx="3" fill="#1B2635" /></svg>
-  if (type === "macbook") return <svg viewBox="0 0 180 150" role="img" aria-label="MacBook" className={className}><rect x="31" y="28" width="118" height="82" rx="5" fill="#1A2637" /><rect x="36" y="33" width="108" height="72" rx="3" fill="#07101F" /><path d="M20 111H160L150 123H30Z" fill="#D4DCE7" /></svg>
-  return <div className={`${className} grid place-items-center text-[#2563EB]`}><FiPackage className="w-12 h-12" aria-hidden /></div>
+  if (product.imageUrl) {
+    return <ProductImage key={product.imageUrl} product={product} className={className} />
+  }
+
+  return <ProductFallback product={product} className={className} />
+}
+
+function ProductImage({ product, className }) {
+  const [imgError, setImgError] = useState(false)
+  if (imgError) return <ProductFallback product={product} className={className} />
+  return <img src={product.imageUrl} alt={product.name} loading="lazy" onError={() => setImgError(true)} className="h-full w-full object-contain" />
+}
+
+function ProductFallback({ product, className }) {
+  const name = product.name.toLowerCase()
+  let icon = "package"
+  if (product.category === "phones") icon = "smartphone"
+  else if (product.category === "laptops") icon = "laptop"
+  else if (product.category === "gaming-consoles") icon = "gamepad"
+  else if (product.category === "games") icon = "disc"
+  else if (product.category === "cameras") icon = "camera"
+  else if (product.category === "wearables") icon = "watch"
+  else if (product.category === "audio") {
+    if (/earbuds|airpods|wf-1000|tws/.test(name)) icon = "earbuds"
+    else if (/speaker|charge|nest|boom/.test(name)) icon = "speaker"
+    else icon = "headphones"
+  } else if (product.category === "accessories") {
+    if (/cable|adapter|hub/.test(name)) icon = "plug"
+    else if (/power.?bank|charger|anker|battery/.test(name)) icon = "battery"
+  }
+
+  const darkWell = ["#0b1526", "#101d33"].includes(product.bg?.toLowerCase())
+  const yellowWell = product.bg?.toLowerCase() === "#f5c518"
+  const badgeStyle = darkWell
+    ? "bg-white/10 text-[#F5C518]"
+    : yellowWell
+      ? "bg-[#0B1526]/10 text-[#0B1526]"
+      : "bg-white text-[#2563EB]"
+
+  return <div className={`${className} grid place-items-center`}>
+    <span className={`grid h-20 w-20 place-items-center rounded-2xl ${badgeStyle}`}>
+      <FallbackIcon name={icon} />
+    </span>
+  </div>
+}
+
+function FallbackIcon({ name }) {
+  const paths = {
+    smartphone: <><rect x="7" y="2" width="10" height="20" rx="2" /><path d="M11 18h2" /></>,
+    laptop: <><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M2 20h20l-1-3H3l-1 3Z" /></>,
+    gamepad: <><path d="M6 9h12a4 4 0 0 1 3.8 5l-1 3a2 2 0 0 1-3.3 1l-2.2-2H8.7l-2.2 2a2 2 0 0 1-3.3-1l-1-3A4 4 0 0 1 6 9Z" /><path d="M7 12v4M5 14h4M16 13h.01M18 15h.01" /></>,
+    disc: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2" /></>,
+    camera: <><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10H2V9a2 2 0 0 1 2-2Z" /><circle cx="12" cy="13" r="4" /></>,
+    watch: <><rect x="6" y="6" width="12" height="12" rx="3" /><path d="m9 2 1 4m5-4-1 4m-4 12-1 4m5-4 1 4" /></>,
+    headphones: <><path d="M3 13v-2a9 9 0 0 1 18 0v2" /><rect x="3" y="12" width="5" height="8" rx="2" /><rect x="16" y="12" width="5" height="8" rx="2" /></>,
+    earbuds: <><path d="M7 4a3 3 0 0 1 3 3v4a2 2 0 0 1-4 0V7a1 1 0 0 0-2 0v3" /><path d="M17 4a3 3 0 0 0-3 3v4a2 2 0 0 0 4 0V7a1 1 0 0 1 2 0v3" /><path d="M5 17a7 4 0 0 0 14 0v-1H5v1Z" /></>,
+    speaker: <><rect x="5" y="3" width="14" height="18" rx="3" /><circle cx="12" cy="10" r="3" /><circle cx="12" cy="17" r="1" /></>,
+    battery: <><rect x="3" y="7" width="17" height="10" rx="2" /><path d="M22 10v4M13 8l-3 4h3l-2 4" /></>,
+    plug: <><path d="M8 3v6m8-6v6M6 9h12v2a6 6 0 0 1-12 0V9Zm6 8v4" /></>,
+    package: <><path d="m12 2 9 5-9 5-9-5 9-5Z" /><path d="M3 7v10l9 5 9-5V7m-9 5v10" /></>,
+  }
+
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="h-12 w-12">{paths[name] || paths.package}</svg>
 }
 
 export function CategoryIcon({ type }) {

@@ -1,12 +1,9 @@
 import { useMemo, useState } from "react"
 import { FiArrowRight } from "react-icons/fi"
-import { categories, products, getCategory } from "../data/catalog.js"
+import { categories, PRODUCTS, getCategory, getCategoryProductCount, normalizeCategory } from "../data/catalog.js"
 import { CategoryIcon } from "../components/ProductArtwork.jsx"
 import ProductCard from "../components/ProductCard.jsx"
 import { Link } from "../components/StorefrontLink.jsx"
-
-const everydaySlugs = ["apple-watch-series-10-46mm", "sony-wh-1000xm5-headphones", "jbl-charge-5-speaker", "airpods-pro-2nd-gen"]
-const shortlistSlugs = ["iphone-16-pro-max-256gb", "playstation-5-slim-disc-edition", "macbook-air-13-inch-m4-16gb", "sony-wh-1000xm5-headphones"]
 
 function StorefrontArt() {
   return <svg viewBox="0 0 520 340" role="img" aria-label="SkyLarksPlace storefront" className="h-full w-full">
@@ -20,9 +17,15 @@ function StorefrontArt() {
 
 export default function HomePage() {
   const [filter, setFilter] = useState("All")
-  const everyday = useMemo(() => everydaySlugs.map((slug) => products.find((product) => product.slug === slug)).filter(Boolean), [])
-  const shortlist = useMemo(() => shortlistSlugs.map((slug) => products.find((product) => product.slug === slug)).filter(Boolean), [])
-  const visibleEveryday = filter === "All" ? everyday : everyday.filter((product) => product.category === filter.toLowerCase())
+  const everyday = useMemo(() => PRODUCTS.filter((product) => (
+    product.tags?.includes("everyday-edit") || product.filterTags?.includes("everyday-edit")
+  )), [])
+  const shortlist = useMemo(() => PRODUCTS.filter((product) => product.tags?.includes("shortlist")), [])
+  const selectedCategory = normalizeCategory(filter)
+  const visibleEveryday = filter === "All" ? everyday : everyday.filter((product) => (
+    normalizeCategory(product.category) === selectedCategory
+    || product.filterTags?.some((tag) => normalizeCategory(tag) === selectedCategory)
+  ))
 
   return <main>
     <section id="top" className="relative min-h-[560px] overflow-hidden bg-gradient-to-b from-[#4A5A69] via-[#1B2735] to-[#0B1526] text-white">
@@ -59,7 +62,7 @@ export default function HomePage() {
     <section className="bg-[#F8FAFC]">
       <div className="mx-auto max-w-[1280px] px-6 py-16 sm:px-10 lg:px-10">
         <div className="flex items-end justify-between gap-4"><div><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2563EB]">YOUR WORLD, UPGRADED</p><h2 className="mt-2 text-[34px] font-semibold leading-tight tracking-[-0.02em] sm:text-[42px]">Inside the store. Start anywhere.</h2><p className="mt-2 text-sm font-normal leading-relaxed text-slate-500">Explore the things you use, play, and create.</p></div><Link to="/shop" className="hidden shrink-0 text-sm font-medium text-[#2563EB] sm:block">See everything →</Link></div>
-        <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">{categories.slice(0, 6).map((category, index) => <Link key={category.slug} to={`/shop/${category.slug}`} className="group relative min-h-[170px] rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-[#2563EB]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"><span className="grid h-12 w-12 place-items-center rounded-xl bg-[#EEF4FC] text-[#2563EB]"><CategoryIcon type={category.icon} /></span><span className="absolute right-6 top-5 text-[10px] text-slate-400">{String(index + 1).padStart(2, "0")}</span><div className="mt-7"><h3 className="text-lg font-semibold leading-snug">{category.title}</h3><p className="mt-1 text-xs font-normal leading-relaxed text-slate-500">{category.tagline}</p></div><span aria-hidden className="absolute bottom-6 right-6 text-xl text-slate-400 transition group-hover:text-[#2563EB]">↗</span></Link>)}</div>
+        <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">{categories.slice(0, 6).map((category, index) => <Link key={category.slug} to={`/shop/${category.slug}`} className="group relative min-h-[170px] rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-[#2563EB]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"><span className="grid h-12 w-12 place-items-center rounded-xl bg-[#EEF4FC] text-[#2563EB]"><CategoryIcon type={category.icon} /></span><span className="absolute right-6 top-5 text-right text-[10px] text-slate-400">{String(index + 1).padStart(2, "0")}<span className="mt-1 block">{getCategoryProductCount(category.slug)} items</span></span><div className="mt-7"><h3 className="text-lg font-semibold leading-snug">{category.title}</h3><p className="mt-1 text-xs font-normal leading-relaxed text-slate-500">{category.tagline}</p></div><span aria-hidden className="absolute bottom-6 right-6 text-xl text-slate-400 transition group-hover:text-[#2563EB]">↗</span></Link>)}</div>
       </div>
     </section>
 

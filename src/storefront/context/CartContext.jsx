@@ -71,7 +71,10 @@ export function CartProvider({ children }) {
       updateQty,
       clearCart,
       itemCount: detailedItems.reduce((sum, item) => sum + item.quantity, 0),
-      subtotal: detailedItems.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
+      subtotal: detailedItems.reduce((sum, item) => (
+        item.product.price == null ? sum : sum + item.product.price * item.quantity
+      ), 0),
+      hasUnpricedItems: detailedItems.some((item) => item.product.price == null),
       toast,
       dismissToast: () => setToast(""),
     }
