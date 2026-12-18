@@ -15,10 +15,10 @@ export function ProductCard({ product, category, swatches, selectedColor, onSele
   }
   const swatch = swatches.find((entry) => entry.id === selectedColor) || swatches[0]
   return (
-    <motion.article data-testid="product-card" className="product-card rounded-3xl overflow-hidden flex flex-col group"initial={{ opacity: 0, y: 24 }}
-whileInView={{ opacity: 1, y: 0 }}
-viewport={{ once: true, amount: 0.2 }}
-transition={{ duration: 0.5, ease: "easeOut" }}>
+    <motion.article data-testid="product-card" className="product-card rounded-3xl overflow-hidden flex flex-col group" initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.5, ease: "easeOut" }}>
       <div role="button" tabIndex={0} onClick={() => onInspect(product.id)} onKeyDown={(event) => event.key === 'Enter' && onInspect(product.id)} aria-label={`Inspect and customize ${product.name}`} className="relative aspect-[5/4] p-2 sm:p-5 flex items-center justify-center cursor-pointer overflow-hidden" style={{ background: 'radial-gradient(circle at 50% 45%, rgba(20, 86, 240, 0.14), var(--surface-2) 80%)' }}>
         <span className="absolute top-2 left-2 right-10 sm:top-3 sm:left-3 sm:right-auto px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[8px] sm:text-[10px] font-extrabold uppercase tracking-wider border backdrop-blur-md" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--line)', color: 'var(--text)' }}>{product.tag}</span>
         <span className="absolute top-2 right-2 sm:top-3 sm:right-3 w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-xs opacity-75 group-hover:opacity-100 group-hover:scale-110 transition border" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--line)' }} title="3D Customize"><FiRotateCw /></span>
