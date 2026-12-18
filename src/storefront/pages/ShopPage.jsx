@@ -1,0 +1,27 @@
+import { useMemo, useState } from "react"
+import { categories, getCategory, products } from "../data/catalog.js"
+import ProductCard from "../components/ProductCard.jsx"
+import { Link } from "../components/StorefrontLink.jsx"
+
+export default function ShopPage({ categorySlug }) {
+  const category = categorySlug ? getCategory(categorySlug) : null
+  const [sort, setSort] = useState("featured")
+  const visibleProducts = useMemo(() => {
+    const list = categorySlug ? products.filter((product) => product.category === categorySlug) : [...products]
+    if (sort === "low") list.sort((a, b) => a.price - b.price)
+    if (sort === "high") list.sort((a, b) => b.price - a.price)
+    if (sort === "name") list.sort((a, b) => a.name.localeCompare(b.name))
+    return list
+  }, [categorySlug, sort])
+
+  return <main className="bg-[#F8FAFC]">
+    <section className="bg-[#0B1526] text-white"><div className="mx-auto max-w-[1280px] px-6 py-12 sm:px-10 lg:px-10"><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F5C518]">EXPLORE THE COLLECTION</p><h1 className="mt-3 text-4xl font-semibold leading-tight tracking-[-0.025em] sm:text-5xl">{category?.title || "Shop all"}</h1><p className="mt-3 text-sm font-normal leading-relaxed text-slate-300">{category?.tagline || "Good things for the everyday."}</p></div></section>
+    <section className="mx-auto max-w-[1280px] px-6 py-10 sm:px-10 lg:px-10">
+      <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
+        <nav aria-label="Product categories" className="flex flex-wrap gap-2"><Link to="/shop" aria-current={!categorySlug ? "page" : undefined} className={`rounded-full border px-4 py-2 text-sm font-medium ${!categorySlug ? "border-[#2563EB] bg-[#2563EB] text-white" : "border-slate-200 bg-white hover:border-[#2563EB]"}`}>All</Link>{categories.map((entry) => <Link key={entry.slug} to={`/shop/${entry.slug}`} aria-current={categorySlug === entry.slug ? "page" : undefined} className={`rounded-full border px-4 py-2 text-sm font-medium ${categorySlug === entry.slug ? "border-[#2563EB] bg-[#2563EB] text-white" : "border-slate-200 bg-white hover:border-[#2563EB]"}`}>{entry.title}</Link>)}</nav>
+        <div className="flex items-center justify-between gap-4"><p aria-live="polite" className="text-sm text-slate-500">{visibleProducts.length} {visibleProducts.length === 1 ? "item" : "items"}</p><label className="flex items-center gap-2 text-sm font-medium">Sort<select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort products" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"><option value="featured">Featured</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option><option value="name">Name A–Z</option></select></label></div>
+      </div>
+      {visibleProducts.length ? <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">{visibleProducts.map((product) => <ProductCard key={product.slug} product={{ ...product, categoryTitle: getCategory(product.category)?.title }} />)}</div> : <div className="mt-10 rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center"><h2 className="text-2xl font-semibold tracking-[-0.02em]">Nothing in this collection just yet.</h2><p className="mt-2 text-sm leading-relaxed text-slate-500">Explore everything else while we add more.</p><Link to="/shop" className="mt-5 inline-flex rounded-lg bg-[#2563EB] px-5 py-3 text-sm font-medium text-white">Browse all products</Link></div>}
+    </section>
+  </main>
+}
