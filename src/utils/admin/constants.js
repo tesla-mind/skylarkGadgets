@@ -1,18 +1,11 @@
-export const CATEGORIES = [
-  "UK used phones",
-  "Brand new phones",
-  "Bluetooth speakers",
-  "Mi-Fi devices",
-  "Professional headsets",
-  "Smartwatches",
-  "Airpods and earbuds",
-  "Laptops",
-  "Charging accessories",
-  "Power banks",
-];
+import { CATEGORIES as STOREFRONT_CATEGORIES, formatNaira as formatStorefrontNaira } from "../../data/catalog.js"
 
-export const CONDITIONS = ["Brand new", "UK used • Grade A+", "UK used • Clean"];
+export const CATEGORIES = STOREFRONT_CATEGORIES
+export const CONDITIONS = ["Brand New", "Open Box", "UK Used"]
+export const BADGES = ["POPULAR", "NEW IN", "SHORTLIST"]
+export const SHOWCASE_SHELVES = ["Flagship Shelf", "Games Aisle", "Creator Corner", "Daily Edit"]
 
-export const COLORS = ["#1F57F0", "#1B2538", "#9AA3B5", "#C2500F", "#0B7A57"];
-
-export const formatNaira = (n) => "₦" + Number(n || 0).toLocaleString("en-NG");
+export function formatNaira(amount) {
+  if (amount === null || amount === undefined || amount === "") return "—"
+  return formatStorefrontNaira(amount)
+}

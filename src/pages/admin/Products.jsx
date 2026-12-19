@@ -1,173 +1,211 @@
-import { useEffect, useState } from "react";
-import { getProducts, setProductStatus, deleteProduct } from "../../utils/admin/api.js";
-import { CATEGORIES, formatNaira } from "../../utils/admin/constants.js";
+import { useEffect, useMemo, useState } from "react"
+import { useOutletContext } from "react-router-dom"
+import { FiEdit2, FiPlus, FiSearch, FiTrash2 } from "react-icons/fi"
+import { deleteProduct, getProducts, setProductStatus } from "../../utils/admin/api.js"
+import { CATEGORIES, formatNaira } from "../../utils/admin/constants.js"
+import { productMatchesSearch } from "../../utils/admin/search.js"
 
-const ALL = "All gadgets";
+const STATUS_FILTERS = ["All", "Live", "Draft"]
 
-function pillClass(on) {
-  return (
-    "min-h-[44px] rounded-full border px-4 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] " +
-    (on
-      ? "border-[#DDF94A] bg-[#DDF94A] font-bold text-[#0E0F0F]"
-      : "border-[#1E2A45] bg-[#0F1830] text-white")
-  );
+function ProductState({ status }) {
+  const isDraft = status === "draft"
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${isDraft ? "bg-slate-100 text-slate-600" : "bg-emerald-50 text-emerald-700"}`}>{isDraft ? "Draft" : "Live"}</span>
 }
 
-const smallBtn =
-  "min-h-[44px] rounded-xl border border-[#2A3A60] bg-[#0F1830] px-4 text-sm font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A]";
+function canPublishProduct(product) {
+  const imageCount = product.images?.length || (product.image ? 1 : 0)
+  return Boolean(product.name?.trim() && product.category && product.condition && imageCount >= 1 && imageCount <= 4)
+}
+
+function ProductImage({ product, className }) {
+  const image = product.images?.[0] || product.image || product.imageUrl
+  return (
+    <span className={`grid shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-white ${className}`}>
+      {image
+        ? <img src={image} alt={product.name ? `${product.name} product` : ""} className="h-full w-full object-contain" />
+        : <span aria-label="No product photo" className="h-5 w-5 rounded border border-dashed border-slate-300" />}
+    </span>
+  )
+}
 
 export default function Products({ onAdd, onEdit }) {
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [filter, setFilter] = useState(ALL);
+  const context = useOutletContext() || {}
+  const searchQuery = context.searchQuery || ""
+  const setSearchQuery = context.setSearchQuery || (() => {})
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+  const [categoryFilter, setCategoryFilter] = useState("all")
+  const [statusFilter, setStatusFilter] = useState("All")
+  const [deleteId, setDeleteId] = useState("")
 
   async function load() {
     try {
-      const products = await getProducts();
-      setError("");
-      setItems(products);
-    } catch (e) {
-      setError(e.message || "Could not load products.");
+      setItems(await getProducts())
+      setError("")
+    } catch (loadError) {
+      setError(loadError.message || "Could not load products.")
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
   }
-
-  async function toggle(p) {
-    try {
-      await setProductStatus(p.id, p.status === "live" ? "draft" : "live");
-      await load();
-    } catch (e) {
-      setError(e.message);
-    }
-  }
-
-  async function remove(p) {
-    if (!window.confirm(`Delete "${p.name}"? This cannot be undone.`)) return;
-    try {
-      await deleteProduct(p.id);
-      await load();
-    } catch (e) {
-      setError(e.message);
-    }
-  }
-
-  const shown = filter === ALL ? items : items.filter((p) => p.category === filter);
-  const liveCount = items.filter((p) => p.status === "live").length;
 
   useEffect(() => {
-    let active = true;
-
+    let active = true
     getProducts()
       .then((products) => {
-        if (!active) return;
-        setError("");
-        setItems(products);
+        if (active) {
+          setItems(products)
+          setError("")
+        }
       })
-      .catch((e) => {
-        if (active) setError(e.message || "Could not load products.");
+      .catch((loadError) => {
+        if (active) setError(loadError.message || "Could not load products.")
       })
       .finally(() => {
-        if (active) setLoading(false);
-      });
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [])
 
-    return () => {
-      active = false;
-    };
-  }, []);
+  const shown = useMemo(() => items.filter((product) => {
+    if (!productMatchesSearch(product, searchQuery)) return false
+    if (categoryFilter !== "all" && product.category !== categoryFilter) return false
+    if (statusFilter === "Live" && product.status === "draft") return false
+    if (statusFilter === "Draft" && product.status !== "draft") return false
+    return true
+  }), [categoryFilter, items, searchQuery, statusFilter])
+
+  async function toggle(product) {
+    setError("")
+    try {
+      await setProductStatus(product.id, product.status === "live" ? "draft" : "live")
+      await load()
+    } catch (actionError) {
+      setError(actionError.message || "Could not update product status.")
+    }
+  }
+
+  async function remove(product) {
+    setError("")
+    try {
+      await deleteProduct(product.id)
+      setDeleteId("")
+      await load()
+    } catch (actionError) {
+      setError(actionError.message || "Could not delete this product.")
+    }
+  }
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold md:text-3xl">
-            Manage <span className="text-[#DDF94A]">gadgets</span>
-          </h1>
-          <p className="mt-1 text-sm font-medium text-[#9AA6C4] md:text-[13px]">Showing {liveCount} verified finds</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1456F0]">Catalog</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Catalog &amp; Products</h1>
+          <p className="mt-1 text-sm text-slate-500">{items.filter((product) => product.status === "live").length} live products · {items.filter((product) => product.status === "draft").length} drafts</p>
         </div>
-        <button
-          type="button"
-          onClick={onAdd}
-          className="min-h-[48px] w-full rounded-2xl bg-[#DDF94A] px-5 text-[15px] font-bold text-[#0E0F0F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] sm:w-auto"
-        >
-          + Add gadget
+        <button type="button" onClick={onAdd} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#1456F0] px-4 text-sm font-bold text-white hover:bg-blue-700 sm:w-auto">
+          <FiPlus aria-hidden /> Post Product
         </button>
-      </div>
+      </header>
 
-      <div className="mt-6 flex flex-wrap gap-2">
-        {[ALL, ...CATEGORIES].map((c) => (
-          <button key={c} type="button" onClick={() => setFilter(c)} aria-pressed={filter === c} className={pillClass(filter === c)}>
-            {c}
-          </button>
-        ))}
-      </div>
+      {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
 
-      {error && (
-        <p role="alert" className="mt-5 text-sm font-semibold text-[#FB8B04]">
-          {error}
-        </p>
-      )}
-
-      {loading ? (
-        <p className="mt-8 text-sm font-medium text-[#9AA6C4]">Loading…</p>
-      ) : shown.length === 0 ? (
-        <div className="mt-6 rounded-3xl border border-[#1E2A45] bg-[#111A2E] p-8 text-center">
-          <p className="text-sm font-medium text-[#9AA6C4]">
-            {items.length === 0 ? "No gadgets yet. Upload your first one." : "No gadgets in this category yet."}
-          </p>
-          <button
-            type="button"
-            onClick={onAdd}
-            className="mt-4 min-h-[48px] w-full rounded-2xl bg-[#DDF94A] px-5 text-[15px] font-bold text-[#0E0F0F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] sm:w-auto"
-          >
-            + Add gadget
-          </button>
+      <section className="rounded-xl border border-slate-200 bg-white p-4">
+        <label className="relative block lg:hidden">
+          <span className="sr-only">Search catalog</span>
+          <FiSearch aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search products or category..." className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30" />
+        </label>
+        <div className="mt-1 flex flex-wrap gap-2">
+          {[{ slug: "all", title: "All categories" }, ...CATEGORIES].map((category) => {
+            const active = categoryFilter === category.slug
+            return (
+              <button key={category.slug} type="button" aria-pressed={active} onClick={() => setCategoryFilter(category.slug)} className={`min-h-9 rounded-full border px-3 text-xs font-semibold transition ${active ? "border-[#1456F0] bg-[#1456F0] text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
+                {category.title}
+              </button>
+            )
+          })}
         </div>
-      ) : (
-        <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
-          {shown.map((p) => (
-            <article key={p.id} className="flex min-w-0 overflow-hidden rounded-3xl border border-[#1E2A45] bg-[#111A2E]">
-              <div className="relative flex w-[120px] flex-none items-center justify-center bg-[#14203B] sm:w-[170px]">
-                <span className="absolute left-3 top-3 rounded-full border border-[#1E2A45] bg-[#0A1124] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide">
-                  {p.condition}
-                </span>
-                {p.images && p.images[0] ? (
-                  <img src={p.images[0]} alt={p.name} className="h-full max-h-[240px] w-full object-contain p-3 pt-10" />
-                ) : (
-                  <div className="mt-6 h-[104px] w-14 rounded-[18px] border-4 border-[#4B7BFF] bg-[#0A1530]" aria-hidden="true" />
-                )}
-              </div>
-              <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 break-words text-[11px] font-bold uppercase tracking-wider text-[#9AA6C4]">{p.category}</div>
-                  {p.status === "draft" && (
-                    <span className="rounded-full bg-[#FB8B04] px-2.5 py-0.5 text-xs font-bold text-[#0E0F0F]">Draft</span>
-                  )}
-                </div>
-                <div className="min-w-0 break-words text-base font-bold sm:text-[17px]">{p.name}</div>
-                <div className="flex gap-1.5" aria-hidden="true">
-                  {(p.colors || []).map((c) => (
-                    <i key={c} className="block h-4 w-4 rounded-full" style={{ background: c }} />
-                  ))}
-                </div>
-                <div className="text-sm font-medium text-[#9AA6C4] sm:text-[13px]">Starting at</div>
-                <div className="text-xl font-extrabold text-[#4B7BFF]">{formatNaira(p.price)}</div>
-                <div className={"text-sm font-bold md:text-xs " + (p.quantity > 0 ? "text-[#DDF94A]" : "text-[#FB8B04]")}>
-                  {p.quantity > 0 ? `In stock · ${p.quantity} left` : "Out of stock"}
-                </div>
-                <div className="mt-auto flex flex-col gap-2 pt-2 sm:flex-row sm:flex-wrap">
-                  <button type="button" onClick={() => onEdit(p.id)} className={smallBtn}>Edit</button>
-                  <button type="button" onClick={() => toggle(p)} className={smallBtn}>
-                    {p.status === "live" ? "Hide" : "Show"}
-                  </button>
-                  <button type="button" onClick={() => remove(p)} className={smallBtn}>Delete</button>
-                </div>
-              </div>
-            </article>
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+          {STATUS_FILTERS.map((status) => (
+            <button key={status} type="button" aria-pressed={statusFilter === status} onClick={() => setStatusFilter(status)} className={`min-h-8 rounded-md px-2.5 text-xs font-semibold ${statusFilter === status ? "bg-blue-50 text-blue-700" : "text-slate-500 hover:bg-slate-50 hover:text-slate-700"}`}>
+              {status}
+            </button>
           ))}
         </div>
+      </section>
+
+      {loading ? (
+        <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">Loading catalog…</p>
+      ) : shown.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-white px-5 py-12 text-center">
+          <p className="text-sm font-medium text-slate-600">{items.length ? "No products match these filters." : "No products in the catalog yet."}</p>
+          <button type="button" onClick={onAdd} className="mt-4 min-h-10 rounded-lg bg-[#1456F0] px-4 text-sm font-bold text-white">Post Product</button>
+        </div>
+      ) : (
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="hidden overflow-x-auto lg:block">
+            <table className="w-full min-w-[700px] text-left text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <tr><th className="px-4 py-3">Product</th><th className="px-3 py-3">Category</th><th className="px-3 py-3">Condition</th><th className="px-3 py-3">Price</th><th className="px-3 py-3">Photos</th><th className="px-3 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr>
+              </thead>
+              <tbody>
+                {shown.map((product) => (
+                  <tr key={product.id} className="border-b border-slate-100 last:border-0">
+                    <td className="px-4 py-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <ProductImage product={product} className="h-11 w-11" />
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold">{product.name || "Untitled product"}</p>
+                          <p className="truncate text-xs text-slate-500">{product.slug || "Slug pending"}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 text-slate-600">{CATEGORIES.find((item) => item.slug === product.category)?.title || product.category || "—"}</td>
+                    <td className="px-3 py-3 text-slate-600">{product.condition || "—"}</td>
+                    <td className="px-3 py-3 font-semibold tabular-nums">{formatNaira(product.price)}</td>
+                    <td className="px-3 py-3 text-slate-600">{Math.min(4, product.images?.length || (product.image ? 1 : 0))} / 4</td>
+                    <td className="px-3 py-3"><ProductState status={product.status} /></td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-1">
+                        <button type="button" onClick={() => onEdit(product.id)} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-semibold text-blue-700 hover:bg-blue-50"><FiEdit2 aria-hidden />Edit</button>
+                        <button type="button" disabled={product.status !== "live" && !canPublishProduct(product)} title={product.status !== "live" && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before publishing." : undefined} onClick={() => toggle(product)} className="min-h-9 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.status === "live" ? "Unpublish" : "Publish"}</button>
+                        {deleteId === product.id ? (
+                          <span className="flex items-center gap-1 px-2 text-xs"><button type="button" onClick={() => remove(product)} className="font-semibold text-rose-700">Confirm</button><button type="button" onClick={() => setDeleteId("")} className="text-slate-500">Cancel</button></span>
+                        ) : <button type="button" onClick={() => setDeleteId(product.id)} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"><FiTrash2 aria-hidden />Delete</button>}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="divide-y divide-slate-100 lg:hidden">
+            {shown.map((product) => (
+              <article key={product.id} className="flex min-w-0 gap-3 p-3 sm:p-4">
+                <ProductImage product={product} className="h-16 w-16" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="break-words text-sm font-semibold">{product.name || "Untitled product"}</p>
+                    <ProductState status={product.status} />
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">{CATEGORIES.find((item) => item.slug === product.category)?.title || product.category || "—"} · {product.condition || "—"}</p>
+                  <p className="mt-1 text-xs font-semibold tabular-nums">{formatNaira(product.price)} <span className="font-normal text-slate-500">· {Math.min(4, product.images?.length || (product.image ? 1 : 0))} / 4 photos</span></p>
+                  <div className="mt-2 flex flex-wrap gap-3">
+                    <button type="button" onClick={() => onEdit(product.id)} className="text-xs font-semibold text-blue-700">Edit</button>
+                    <button type="button" disabled={product.status !== "live" && !canPublishProduct(product)} title={product.status !== "live" && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before publishing." : undefined} onClick={() => toggle(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.status === "live" ? "Unpublish" : "Publish"}</button>
+                    {deleteId === product.id ? (
+                      <><button type="button" onClick={() => remove(product)} className="text-xs font-semibold text-rose-700">Confirm delete</button><button type="button" onClick={() => setDeleteId("")} className="text-xs text-slate-500">Cancel</button></>
+                    ) : <button type="button" onClick={() => setDeleteId(product.id)} className="text-xs font-semibold text-rose-600">Delete</button>}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
       )}
     </div>
-  );
+  )
 }

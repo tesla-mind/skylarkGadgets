@@ -1,53 +1,296 @@
-import { NavLink, Outlet, Link } from "react-router-dom"
+import { useEffect, useState } from "react"
+import {
+  FiBell,
+  FiBox,
+  FiHelpCircle,
+  FiHome,
+  FiMenu,
+  FiPackage,
+  FiPlus,
+  FiSearch,
+  FiTrendingUp,
+  FiUsers,
+  FiX,
+} from "react-icons/fi"
+import { Link, Outlet, useLocation } from "react-router-dom"
 
-const NAV = [
-  ["/admin", "Overview", true],
-  ["/admin/products", "Products", false],
-  ["/admin/orders", "Orders", false],
+const NAV_ITEMS = [
+  { to: "/admin/overview", label: "Overview", icon: <FiHome aria-hidden /> },
+  { to: "/admin/products", label: "Catalog & Products", icon: <FiBox aria-hidden /> },
+  { to: "/admin", label: "Post Product", icon: <FiPlus aria-hidden /> },
 ]
 
-export default function AdminLayout({ onLogout }) {
+const COMING_SOON = [
+  { label: "WhatsApp Orders", icon: <FiPackage aria-hidden /> },
+  { label: "Customers", icon: <FiUsers aria-hidden /> },
+  { label: "Sales & Revenue", icon: <FiTrendingUp aria-hidden /> },
+]
+
+function isItemActive(item, pathname) {
+  if (item.label === "Overview") return pathname === "/admin/overview"
+  if (item.label === "Catalog & Products") {
+    return pathname === "/admin/products" || pathname.includes("/edit")
+  }
+  if (item.label === "Post Product") {
+    return pathname === "/admin" || pathname === "/admin/products/new"
+  }
+  return pathname === item.to
+}
+
+function navItemClass(active) {
+  return `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition ${
+    active
+      ? "bg-[#1456F0] text-white"
+      : "text-slate-600 hover:bg-slate-100 hover:text-[#0B1526]"
+  }`
+}
+
+function AdminNav({ pathname, onNavigate, mobile = false }) {
   return (
-    <div className="min-h-full md:grid md:grid-cols-[240px_1fr]">
-      <aside className="flex flex-row flex-wrap items-center justify-between gap-4 border-b border-[#1E2A45] bg-[#0B1222] p-4 md:min-h-screen md:flex-col md:items-stretch md:justify-start md:gap-6 md:border-b-0 md:border-r md:p-5">
-        <div>
-          <div className="text-xl font-extrabold">Skylark's Place</div>
-          <div className="mt-0.5 text-sm font-medium text-[#9AA6C4] md:text-xs">Gadgets Admin</div>
-        </div>
-        <nav aria-label="Admin" className="flex flex-wrap gap-1 md:flex-col">
-          {NAV.map(([to, label, end]) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                "flex min-h-[44px] items-center rounded-xl px-3.5 text-left text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] " +
-                (isActive
-                  ? "bg-[#DDF94A] font-bold text-[#0E0F0F]"
-                  : "text-[#C4CCE2] hover:bg-[#111A2E]")
-              }
+    <>
+      <nav aria-label="Admin navigation" className="space-y-1">
+        {NAV_ITEMS.map((item) => {
+          const active = isItemActive(item, pathname)
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
+              className={navItemClass(active)}
             >
-              {label}
-            </NavLink>
+              <span className="grid h-5 w-5 shrink-0 place-items-center text-base">{item.icon}</span>
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            </Link>
+          )
+        })}
+      </nav>
+      <div className="mt-7">
+        <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+          Coming later
+        </p>
+        <div className="space-y-1">
+          {COMING_SOON.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              disabled
+              title="Coming once customer accounts launch"
+              className="flex min-h-11 w-full cursor-not-allowed items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-slate-400"
+            >
+              <span className="grid h-5 w-5 shrink-0 place-items-center text-base">{item.icon}</span>
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                Soon
+              </span>
+            </button>
           ))}
-        </nav>
-        <div className="flex flex-wrap gap-1 md:mt-auto md:flex-col">
-          <Link
-            to="/"
-            className="flex min-h-[44px] items-center rounded-xl px-3.5 text-sm font-semibold text-[#C4CCE2] hover:bg-[#111A2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A]"
-          >
-            View store
+        </div>
+      </div>
+      {mobile && <div className="mt-6 border-t border-slate-200" />}
+    </>
+  )
+}
+
+export default function AdminLayout({ onLogout }) {
+  const { pathname } = useLocation()
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
+  const currentItem = NAV_ITEMS.find((item) => isItemActive(item, pathname))
+  const currentView = pathname.includes("/edit")
+    ? "Edit Product"
+    : pathname === "/admin/products/new" || pathname === "/admin"
+      ? "Post Product"
+      : currentItem?.label || "Admin"
+
+  useEffect(() => {
+    if (!drawerOpen) return undefined
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setDrawerOpen(false)
+    }
+    document.addEventListener("keydown", onKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener("keydown", onKeyDown)
+    }
+  }, [drawerOpen])
+
+  return (
+    <div className="min-h-screen bg-[#F4F6F9] text-[#0B1526]">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-slate-200 bg-white px-4 py-5 xl:w-64 lg:flex">
+        <div className="px-2">
+          <Link to="/admin" className="block text-lg font-bold tracking-[-0.03em] text-[#0B1526]">
+            SkyLarksPlace.
           </Link>
+          <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Admin Dashboard
+          </p>
+        </div>
+        <div className="mt-8">
+          <AdminNav pathname={pathname} />
+        </div>
+        <div className="mt-auto border-t border-slate-200 pt-4">
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-[#0B1526]"
+          >
+            Live Storefront <span aria-hidden>↗</span>
+          </a>
+          <div className="mt-3 flex items-center gap-3 rounded-xl bg-slate-50 p-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#E8EEFF] text-sm font-bold text-[#1456F0]">
+              A
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold">Admin</p>
+              <p className="truncate text-xs text-slate-500">Lagos, Nigeria</p>
+            </div>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 transition hover:bg-white hover:text-[#0B1526] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/40"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <button
+        type="button"
+        aria-label="Close admin navigation"
+        aria-hidden={!drawerOpen}
+        inert={!drawerOpen || undefined}
+        tabIndex={drawerOpen ? 0 : -1}
+        onClick={() => setDrawerOpen(false)}
+        className={`fixed inset-0 z-40 bg-slate-950/30 backdrop-blur-sm transition-opacity lg:hidden ${
+          drawerOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
+        }`}
+      />
+      <aside
+        aria-label="Admin navigation drawer"
+        aria-hidden={!drawerOpen}
+        inert={!drawerOpen || undefined}
+        className={`fixed inset-y-0 left-0 z-50 flex w-[min(84vw,320px)] flex-col border-r border-slate-200 bg-white p-4 shadow-xl transition-transform lg:hidden ${
+          drawerOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex items-start justify-between border-b border-slate-200 pb-4">
+          <div>
+            <p className="text-lg font-bold tracking-[-0.03em]">SkyLarksPlace.</p>
+            <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Admin</p>
+          </div>
           <button
             type="button"
-            onClick={onLogout}
-            className="min-h-[44px] rounded-xl px-3.5 text-left text-sm font-semibold text-[#C4CCE2] hover:bg-[#111A2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A]"
+            onClick={() => setDrawerOpen(false)}
+            aria-label="Close admin navigation"
+            className="grid h-10 w-10 place-items-center rounded-lg border border-slate-200 text-slate-600 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/40"
           >
-            Log out
+            <FiX aria-hidden />
+          </button>
+        </div>
+        <div className="mt-5 flex-1 overflow-y-auto">
+          <AdminNav pathname={pathname} onNavigate={() => setDrawerOpen(false)} mobile />
+        </div>
+        <div className="border-t border-slate-200 pt-3">
+          <Link to="/" target="_blank" rel="noopener noreferrer" onClick={() => setDrawerOpen(false)} className="flex min-h-10 items-center px-3 text-sm font-medium text-slate-600">
+            Live Storefront ↗
+          </Link>
+          <button type="button" onClick={onLogout} className="mt-1 min-h-10 w-full rounded-lg px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-100">
+            Sign out
           </button>
         </div>
       </aside>
-      <main className="min-w-0 p-4 sm:p-6 md:p-10"><Outlet /></main>
+
+      <div className="min-h-screen lg:pl-60 xl:pl-64">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-slate-200 bg-white px-3 sm:px-5 lg:px-6">
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Open admin navigation"
+            aria-expanded={drawerOpen}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/40 lg:hidden"
+          >
+            <FiMenu aria-hidden />
+          </button>
+          <div className="min-w-0 flex-1 lg:hidden">
+            <p className="truncate text-sm font-bold tracking-[-0.02em]">SkyLarksPlace.</p>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">Admin</p>
+          </div>
+          <div className="hidden min-w-0 flex-1 items-center gap-5 lg:flex">
+            <p className="shrink-0 text-sm font-semibold">
+              <span className="text-slate-500">Admin</span>
+              <span className="mx-2 text-slate-300">/</span>
+              {currentView}
+            </p>
+            <label className="relative mx-auto block w-full max-w-[420px]">
+              <span className="sr-only">Search products or category</span>
+              <FiSearch aria-hidden className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search products or category..."
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            disabled
+            aria-label="Notifications coming soon"
+            className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 sm:grid"
+          >
+            <FiBell aria-hidden />
+          </button>
+          <button
+            type="button"
+            disabled
+            aria-label="Help coming soon"
+            className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 lg:grid"
+          >
+            <FiHelpCircle aria-hidden />
+          </button>
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E8EEFF] text-xs font-bold text-[#1456F0]" aria-label="Admin profile">
+            A
+          </span>
+        </header>
+
+        <main className="mx-auto min-h-[calc(100vh-4rem)] max-w-[1600px] px-4 py-5 pb-24 sm:px-6 md:py-7 lg:px-8 lg:pb-8">
+          <Outlet context={{ searchQuery, setSearchQuery }} />
+        </main>
+      </div>
+
+      <nav aria-label="Admin quick navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {[
+          { to: "/admin/overview", label: "Overview", icon: <FiHome aria-hidden /> },
+          { to: "/admin/products", label: "Catalog", icon: <FiBox aria-hidden /> },
+          { to: "/admin", label: "Post", icon: <FiPlus aria-hidden /> },
+        ].map((item) => {
+          const active = isItemActive(
+            { ...item, label: item.label === "Catalog" ? "Catalog & Products" : item.label === "Post" ? "Post Product" : item.label },
+            pathname,
+          )
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              onClick={() => setDrawerOpen(false)}
+              aria-current={active ? "page" : undefined}
+              className={`relative flex min-h-14 flex-col items-center justify-center gap-1 text-[10px] font-medium ${
+                active ? "text-[#1456F0]" : "text-slate-500"
+              }`}
+            >
+              {active && <span className="absolute inset-x-5 top-0 h-0.5 bg-[#1456F0]" aria-hidden />}
+              <span className="text-base">{item.icon}</span>
+              {item.label}
+            </Link>
+          )
+        })}
+      </nav>
     </div>
-  );
+  )
 }

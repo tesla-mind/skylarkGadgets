@@ -1,4 +1,5 @@
 import { API_URL, DEMO_PASSWORD, IS_DEV } from "./env";
+import { CATEGORIES as STORE_CATEGORIES, PRODUCTS as STOREFRONT_PRODUCTS } from "../../data/catalog.js";
 
 // Product shape:
 // { id, name, category, condition, price, quantity, colors: [hex],
@@ -12,6 +13,81 @@ const DEV_FALLBACK_PASSWORD = "skylark-demo"; // dev server only, never used in 
 
 const delay = (ms = 150) => new Promise((r) => setTimeout(r, ms));
 const newId = () => "p_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const categoryBySlug = new Map(STORE_CATEGORIES.map((category) => [category.slug, category]));
+
+function normalizeSpec(spec) {
+  if (typeof spec === "string") {
+    const separator = spec.indexOf(":");
+    return separator > -1
+      ? { key: spec.slice(0, separator).trim(), value: spec.slice(separator + 1).trim() }
+      : { key: "", value: spec }
+  }
+  return {
+    key: spec?.key || spec?.label || "",
+    value: spec?.value || spec?.text || "",
+  }
+}
+
+function normalizeProduct(product) {
+  const rawCategory = String(product.category || "");
+  const category = categoryBySlug.get(rawCategory)
+    || STORE_CATEGORIES.find((item) => item.title.toLowerCase() === rawCategory.toLowerCase())
+  const images = Array.isArray(product.images)
+    ? product.images.filter(Boolean).slice(0, 4)
+    : [product.imageUrl || product.imageFile].filter(Boolean)
+  const stockQty = product.stockQty ?? product.quantity ?? null
+  const status = product.status || (product.isPublished === false ? "draft" : "live")
+
+  return {
+    ...product,
+    slug: product.slug || String(product.name || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+    sku: product.sku || "",
+    category: category?.slug || rawCategory,
+    categoryTitle: category?.title || product.categoryTitle || rawCategory,
+    condition: product.condition || "",
+    price: product.price === "" ? null : product.price,
+    compareAtPrice: product.compareAtPrice === "" ? null : product.compareAtPrice ?? null,
+    costPrice: product.costPrice === "" ? null : product.costPrice ?? null,
+    stockQty,
+    quantity: stockQty,
+    reorderLevel: Number(product.reorderLevel ?? 2),
+    isPublished: status === "live",
+    status,
+    images,
+    imageUrl: product.imageUrl || images[0] || "",
+    specs: (Array.isArray(product.specs) ? product.specs : []).map(normalizeSpec),
+    tags: Array.isArray(product.tags) ? product.tags : [],
+    showcaseTags: Array.isArray(product.showcaseTags) ? product.showcaseTags : [],
+  }
+}
+
+function seedStorefrontProducts() {
+  const now = new Date().toISOString()
+  return STOREFRONT_PRODUCTS.map((product) => {
+    const category = categoryBySlug.get(product.category)
+    const images = product.imageGallery?.map((image) => image.imageUrl).filter(Boolean)
+      || [product.imageUrl].filter(Boolean)
+    const sku = product.id === "iphone-16-pro"
+      ? "APL-16PM-256"
+      : `${String(product.brand || "SKU").replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase()}-${product.slug.toUpperCase().replace(/[^A-Z0-9]+/g, "-")}`
+
+    return normalizeProduct({
+      ...product,
+      sku,
+      categoryTitle: category?.title || product.category,
+      condition: "",
+      stockQty: null,
+      reorderLevel: 2,
+      isPublished: true,
+      status: "live",
+      images,
+      imageUrl: images[0] || "",
+      specs: product.specs || [],
+      createdAt: now,
+      updatedAt: now,
+    })
+  })
+}
 
 /* ---------- session ---------- */
 export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
@@ -49,7 +125,22 @@ async function request(path, options = {}) {
 
 /* ---------- dummy storage helpers ---------- */
 function readLocal() {
-  return JSON.parse(localStorage.getItem(STORE_KEY)) || [];
+  const stored = localStorage.getItem(STORE_KEY);
+  if (stored === null) {
+    const seeded = seedStorefrontProducts();
+    writeLocal(seeded);
+    return seeded;
+  }
+
+  let list;
+  try {
+    list = JSON.parse(stored);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    throw new Error("Saved admin products are invalid. Please clear the corrupted catalog data.", { cause: error });
+  }
+  if (!Array.isArray(list)) throw new Error("Saved admin products have an unexpected format.");
+  return list.map(normalizeProduct);
 }
 function writeLocal(list) {
   try {

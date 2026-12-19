@@ -7,11 +7,12 @@ import Overview from "./Overview.jsx"
 import Products from "./Products.jsx"
 import ProductForm from "./ProductForm.jsx"
 import Orders from "./Orders.jsx"
+import Settings from "./Settings.jsx"
 
 function EditProductForm() {
   const { productId } = useParams()
   const navigate = useNavigate()
-  return <ProductForm productId={productId} onDone={() => navigate("/admin/products")} />
+  return <ProductForm key={productId} productId={productId} onDone={() => navigate("/admin/products")} />
 }
 
 export default function AdminApp() {
@@ -38,21 +39,23 @@ export default function AdminApp() {
   }
 
   return (
-    <div className="fixed inset-0 z-[9999] overflow-auto bg-[#060B17] text-white">
+    <div className={`fixed inset-0 z-[9999] overflow-auto ${authed ? "bg-[#F4F6F9] text-[#0B1526]" : "bg-[#060B17] text-white"}`}>
       {authed ? (
         <Routes>
           <Route element={<AdminLayout onLogout={handleLogout} />}>
+            <Route index element={<ProductForm />} />
             <Route
-              index
-              element={<Overview onAdd={() => navigate("/admin/products/new")} onGoProducts={() => navigate("/admin/products")} />}
+              path="overview"
+              element={<Overview onAdd={() => navigate("/admin")} onEdit={(id) => navigate(`/admin/products/${encodeURIComponent(id)}/edit`)} onGoProducts={() => navigate("/admin/products")} />}
             />
             <Route
               path="products"
-              element={<Products onAdd={() => navigate("/admin/products/new")} onEdit={(id) => navigate(`/admin/products/${encodeURIComponent(id)}/edit`)} />}
+              element={<Products onAdd={() => navigate("/admin")} onEdit={(id) => navigate(`/admin/products/${encodeURIComponent(id)}/edit`)} />}
             />
-            <Route path="products/new" element={<ProductForm onDone={() => navigate("/admin/products")} />} />
+            <Route path="products/new" element={<ProductForm />} />
             <Route path="products/:productId/edit" element={<EditProductForm />} />
             <Route path="orders" element={<Orders />} />
+            <Route path="settings" element={<Settings />} />
             <Route path="login" element={<Navigate to="/admin" replace />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>

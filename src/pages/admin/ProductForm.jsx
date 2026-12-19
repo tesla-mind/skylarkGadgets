@@ -1,316 +1,829 @@
-import { useEffect, useRef, useState } from "react";
-import { getProduct, saveProduct, uploadImage } from "../../utils/admin/api.js";
-import { CATEGORIES, CONDITIONS, COLORS, formatNaira } from "../../utils/admin/constants.js";
+import { useEffect, useMemo, useRef, useState } from "react"
+import { useNavigate, useOutletContext } from "react-router-dom"
+import {
+  FiCheck,
+  FiDownload,
+  FiBox,
+  FiImage,
+  FiPlus,
+  FiTag,
+  FiTrash2,
+  FiUpload,
+  FiX,
+} from "react-icons/fi"
+import {
+  deleteProduct,
+  getProducts,
+  saveProduct,
+  setProductStatus,
+  uploadImage,
+} from "../../utils/admin/api.js"
+import { API_URL } from "../../utils/admin/env.js"
+import { CATEGORIES, CONDITIONS, formatNaira } from "../../utils/admin/constants.js"
+import { CSV_HEADERS, createCsvTemplate, parseCsv } from "../../utils/admin/csv.js"
+import { productMatchesSearch } from "../../utils/admin/search.js"
 
-const LABEL = "text-xs font-bold uppercase tracking-wider text-[#9AA6C4]";
-const INPUT =
-  "mt-2 min-h-[48px] w-full rounded-xl border border-[#2A3A60] bg-[#0A1124] px-3.5 text-sm font-medium text-white placeholder:text-[#9AA6C4] focus:outline-none focus:ring-2 focus:ring-[#DDF94A]";
-const ERR = "mt-1.5 text-sm font-semibold text-[#FB8B04] md:text-xs";
-const MAX_PHOTOS = 5;
+const INPUT = "mt-1.5 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+const CARD = "rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
+const PAGE_SIZE = 5
 
-function pillClass(on) {
+function emptyForm() {
+  return {
+    name: "",
+    category: "",
+    condition: "",
+    price: "",
+    specs: [],
+    description: "",
+    images: [],
+    isPublished: true,
+  }
+}
+
+function productSpecs(value) {
+  if (!Array.isArray(value)) return []
+  return value.map((spec) => {
+    if (typeof spec === "string") {
+      const separator = spec.indexOf(":")
+      return separator < 0
+        ? { label: "", value: spec.trim() }
+        : { label: spec.slice(0, separator).trim(), value: spec.slice(separator + 1).trim() }
+    }
+    return {
+      label: String(spec?.label || spec?.key || "").trim(),
+      value: String(spec?.value || spec?.text || "").trim(),
+    }
+  }).filter((spec) => spec.label || spec.value)
+}
+
+function formFromProduct(product) {
+  const images = Array.isArray(product.images)
+    ? product.images.filter((image) => typeof image === "string" && image).slice(0, 4)
+    : [product.image || product.imageUrl].filter((image) => typeof image === "string" && image).slice(0, 4)
+
+  return {
+    name: product.name || "",
+    category: product.category || "",
+    condition: product.condition || "",
+    price: product.price == null ? "" : String(product.price),
+    specs: productSpecs(product.specs),
+    description: product.description || "",
+    images,
+    isPublished: product.status !== "draft",
+  }
+}
+
+function slugify(value) {
+  return String(value || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+}
+
+function uniqueSlug(name, products, currentId) {
+  const base = slugify(name) || "new-product"
+  const existing = new Set(products.filter((product) => product.id !== currentId).map((product) => product.slug))
+  let candidate = base
+  let suffix = 2
+  while (existing.has(candidate)) {
+    candidate = `${base}-${suffix}`
+    suffix += 1
+  }
+  return candidate
+}
+
+function parseSpecifications(value) {
+  return String(value || "").split(";").map((entry) => {
+    const separator = entry.indexOf(":")
+    if (separator < 0) return null
+    const label = entry.slice(0, separator).trim()
+    const specValue = entry.slice(separator + 1).trim()
+    return label && specValue ? { label, value: specValue } : null
+  }).filter(Boolean)
+}
+
+function csvImages(value) {
+  return String(value || "").split("|").map((image) => image.trim()).filter(Boolean)
+}
+
+function csvProductPreview(row, rowNumber) {
+  const errors = []
+  const name = String(row.name || "").trim()
+  const categoryValue = String(row.category || "").trim().toLowerCase()
+  const category = CATEGORIES.find((item) => item.slug === categoryValue || item.title.toLowerCase() === categoryValue)
+  const conditionValue = String(row.condition || "").trim()
+  const condition = CONDITIONS.find((item) => item.toLowerCase() === conditionValue.toLowerCase())
+  const priceValue = String(row.price || "").trim()
+  const price = priceValue ? Number(priceValue) : null
+  const images = csvImages(row.images)
+  const statusValue = String(row.status || "live").trim().toLowerCase()
+  const status = statusValue === "draft" ? "draft" : statusValue === "live" ? "live" : ""
+
+  if (!name) errors.push("Product name is required.")
+  if (!category) errors.push("Choose a valid category.")
+  if (!condition) errors.push("Choose a valid condition.")
+  if (priceValue && (!Number.isFinite(price) || price < 0)) errors.push("Price must be a non-negative number.")
+  if (images.length < 1 || images.length > 4) errors.push("Add between 1 and 4 image paths.")
+  if (images.some((image) => !image.startsWith("/mock/assets/") && !/^https?:\/\//i.test(image))) {
+    errors.push("Image paths must use /mock/assets/ or an absolute URL.")
+  }
+  if (!status) errors.push('Status must be "live" or "draft".')
+
+  return {
+    rowNumber,
+    name: name || "Untitled product",
+    category: category?.title || categoryValue || "—",
+    condition: condition || conditionValue || "—",
+    imageCount: images.length,
+    errors,
+    product: {
+      name,
+      category: category?.slug || "",
+      condition: condition || "",
+      price: priceValue ? price : null,
+      specs: parseSpecifications(row.specifications),
+      description: String(row.description || "").trim(),
+      images,
+      image: images[0] || "",
+      status,
+      inStock: true,
+    },
+  }
+}
+
+function makeLocalImage(file) {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file)
+    const image = new Image()
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl)
+      reject(new Error(`Could not read "${file.name}" as an image.`))
+    }
+    image.onload = () => {
+      try {
+        const longestSide = Math.max(image.naturalWidth, image.naturalHeight)
+        if (!longestSide) throw new Error(`Image "${file.name}" has invalid dimensions.`)
+        const scale = Math.min(1, 1000 / longestSide)
+        const canvas = document.createElement("canvas")
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+        const context = canvas.getContext("2d")
+        if (!context) throw new Error("Image processing is unavailable in this browser.")
+        context.drawImage(image, 0, 0, canvas.width, canvas.height)
+        resolve(canvas.toDataURL("image/jpeg", 0.8))
+      } catch (error) {
+        reject(error)
+      } finally {
+        URL.revokeObjectURL(objectUrl)
+      }
+    }
+    image.src = objectUrl
+  })
+}
+
+function ProductPhoto({ src, alt = "", className = "" }) {
   return (
-    "min-h-[44px] rounded-full border px-4 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] " +
-    (on
-      ? "border-[#DDF94A] bg-[#DDF94A] font-bold text-[#0E0F0F]"
-      : "border-[#1E2A45] bg-[#0F1830] text-white")
-  );
+    <div className={`grid place-items-center overflow-hidden bg-slate-50 ${className}`}>
+      {src
+        ? <img src={src} alt={alt} className="h-full w-full object-contain" />
+        : <div className="grid h-full w-full place-items-center border border-dashed border-slate-300 text-slate-400"><FiImage aria-hidden className="text-xl" /></div>}
+    </div>
+  )
+}
+
+function ProductStatus({ status }) {
+  const isDraft = status === "draft"
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${isDraft ? "bg-slate-100 text-slate-600" : "bg-emerald-50 text-emerald-700"}`}>{isDraft ? "Draft" : "Live"}</span>
+}
+
+function canPublishProduct(product) {
+  const images = product.images?.length || (product.image ? 1 : 0)
+  return Boolean(product.name?.trim() && product.category && product.condition && images >= 1 && images <= 4)
 }
 
 export default function ProductForm({ productId, onDone }) {
-  const editing = !!productId;
-  const fileRef = useRef(null);
-  const [original, setOriginal] = useState(null);
-  const [loading, setLoading] = useState(editing);
-  const [name, setName] = useState("");
-  const [category, setCategory] = useState(CATEGORIES[0]);
-  const [condition, setCondition] = useState(CONDITIONS[0]);
-  const [price, setPrice] = useState("");
-  const [quantity, setQuantity] = useState("");
-  const [colors, setColors] = useState([]);
-  const [options, setOptions] = useState([]);
-  const [images, setImages] = useState([]);
-  const [errors, setErrors] = useState({});
-  const [photoError, setPhotoError] = useState("");
-  const [formError, setFormError] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate()
+  const outletContext = useOutletContext() || {}
+  const searchQuery = outletContext.searchQuery || ""
+  const fileRef = useRef(null)
+  const csvRef = useRef(null)
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [mode, setMode] = useState("single")
+  const [form, setForm] = useState(emptyForm)
+  const [errors, setErrors] = useState({})
+  const [pageError, setPageError] = useState("")
+  const [imageError, setImageError] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [success, setSuccess] = useState("")
+  const [selectedImage, setSelectedImage] = useState(0)
+  const [specEditorOpen, setSpecEditorOpen] = useState(false)
+  const [specDraft, setSpecDraft] = useState({ label: "", value: "" })
+  const [csvRows, setCsvRows] = useState([])
+  const [csvError, setCsvError] = useState("")
+  const [csvMessage, setCsvMessage] = useState("")
+  const [page, setPage] = useState(1)
+  const [deleteId, setDeleteId] = useState("")
+  const editing = Boolean(productId)
 
   useEffect(() => {
-    if (!productId) return;
-    (async () => {
-      try {
-        const p = await getProduct(productId);
-        if (!p) {
-          setFormError("Product not found.");
-        } else {
-          setOriginal(p);
-          setName(p.name || "");
-          setCategory(p.category || CATEGORIES[0]);
-          setCondition(p.condition || CONDITIONS[0]);
-          setPrice(String(p.price ?? ""));
-          setQuantity(String(p.quantity ?? ""));
-          setColors(p.colors || []);
-          setOptions((p.options || []).map((o) => ({ label: o.label, extraPrice: String(o.extraPrice ?? "") })));
-          setImages(p.images || []);
+    let active = true
+    getProducts()
+      .then((products) => {
+        if (!active) return
+        setItems(products)
+        if (productId) {
+          const product = products.find((item) => item.id === productId)
+          if (product) setForm(formFromProduct(product))
+          else setPageError("Product not found in the admin catalog.")
         }
-      } catch (e) {
-        setFormError(e.message || "Could not load this product.");
-      } finally {
-        setLoading(false);
+      })
+      .catch((error) => {
+        if (active) setPageError(error.message || "Could not load products.")
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [productId])
+
+  const filteredItems = useMemo(() => items
+    .filter((product) => productMatchesSearch(product, searchQuery))
+    .sort((a, b) => String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || ""))), [items, searchQuery])
+  const pageCount = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount)
+  const visibleItems = filteredItems.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+  const liveCount = items.filter((product) => product.status === "live").length
+  const draftCount = items.filter((product) => product.status === "draft").length
+  const categoryCount = new Set(items.map((product) => product.category).filter(Boolean)).size
+  const selectedPhoto = form.images[selectedImage] || ""
+  const publishReady = Boolean(
+    form.images.length >= 1
+    && form.images.length <= 4
+    && form.name.trim()
+    && form.category
+    && form.condition,
+  )
+  const priceError = form.price.trim() !== ""
+    && (!Number.isFinite(Number(form.price)) || Number(form.price) < 0)
+
+  function updateField(key, value) {
+    setForm((current) => ({ ...current, [key]: value }))
+    setErrors((current) => ({ ...current, [key]: "" }))
+    setSuccess("")
+  }
+
+  async function handleImageFiles(fileList) {
+    const files = Array.from(fileList || [])
+    if (!files.length) return
+    setImageError("")
+    setSuccess("")
+    const slots = Math.max(0, 4 - form.images.length)
+    if (files.length > slots) setImageError("Maximum 4 images allowed per product.")
+    if (slots === 0) return
+
+    const accepted = files.slice(0, slots)
+    const invalid = accepted.find((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type))
+    if (invalid) {
+      setImageError(`"${invalid.name}" is not a JPG, PNG, or WEBP image.`)
+      return
+    }
+
+    setUploading(true)
+    try {
+      const prepared = await Promise.all(accepted.map((file) => (
+        API_URL ? uploadImage(file) : makeLocalImage(file)
+      )))
+      setForm((current) => ({
+        ...current,
+        images: [...current.images, ...prepared].slice(0, 4),
+      }))
+    } catch (error) {
+      setImageError(error.message || "Could not prepare the selected images.")
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  function removeImage(index) {
+    setForm((current) => ({
+      ...current,
+      images: current.images.filter((_, imageIndex) => imageIndex !== index),
+    }))
+    setSelectedImage((current) => {
+      if (index < current) return current - 1
+      if (index === current) return Math.max(0, current - 1)
+      return current
+    })
+    setImageError("")
+  }
+
+  function setCover(index) {
+    setForm((current) => ({
+      ...current,
+      images: [current.images[index], ...current.images.filter((_, imageIndex) => imageIndex !== index)],
+    }))
+    setSelectedImage(0)
+  }
+
+  function addSpecification() {
+    const label = specDraft.label.trim()
+    const value = specDraft.value.trim()
+    if (!label || !value) {
+      setErrors((current) => ({ ...current, specs: "Enter both a label and a value." }))
+      return
+    }
+    setForm((current) => ({ ...current, specs: [...current.specs, { label, value }] }))
+    setSpecDraft({ label: "", value: "" })
+    setSpecEditorOpen(false)
+    setErrors((current) => ({ ...current, specs: "" }))
+  }
+
+  function validateProduct() {
+    const nextErrors = {}
+    if (!form.name.trim()) nextErrors.name = "Product name is required."
+    if (!CATEGORIES.some((category) => category.slug === form.category)) nextErrors.category = "Choose a category."
+    if (!CONDITIONS.includes(form.condition)) nextErrors.condition = "Choose a condition."
+    if (form.images.length < 1 || form.images.length > 4) nextErrors.images = "Add between 1 and 4 product images."
+    if (priceError) nextErrors.price = "Enter a valid non-negative price."
+    setErrors(nextErrors)
+    return Object.keys(nextErrors).length === 0
+  }
+
+  async function submitProduct(status) {
+    setPageError("")
+    setSuccess("")
+    if (status === "live" && !form.isPublished) return
+    if (status === "live" && !validateProduct()) return
+    if (priceError) {
+      setErrors((current) => ({ ...current, price: "Enter a valid non-negative price." }))
+      return
+    }
+
+    const slug = uniqueSlug(form.name, items, productId)
+    const preparedImages = form.images.slice(0, 4)
+    const payload = {
+      ...(productId ? { id: productId } : {}),
+      name: form.name.trim(),
+      slug,
+      category: form.category,
+      condition: form.condition,
+      price: form.price === "" ? null : Number(form.price),
+      specs: form.specs.map(({ label, value }) => ({ label: label.trim(), value: value.trim() })),
+      description: form.description.trim(),
+      images: preparedImages,
+      image: preparedImages[0] || "",
+      status,
+      inStock: true,
+    }
+
+    setBusy(true)
+    try {
+      await saveProduct(payload)
+      setItems(await getProducts())
+      setSuccess(status === "live" ? "Product published." : "Draft saved.")
+      if (editing) {
+        onDone?.()
+      } else if (status === "live") {
+        setForm(emptyForm())
+        setSelectedImage(0)
       }
-    })();
-  }, [productId]);
-
-  async function addFiles(fileList) {
-    const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
-    if (files.length === 0) return;
-    const room = MAX_PHOTOS - images.length;
-    if (room <= 0) {
-      setPhotoError(`You can add up to ${MAX_PHOTOS} photos.`);
-      return;
-    }
-    setPhotoError(files.length > room ? `Only ${room} more photo(s) fit. The rest were skipped.` : "");
-    setUploading(true);
-    try {
-      const urls = [];
-      for (const f of files.slice(0, room)) urls.push(await uploadImage(f));
-      setImages((prev) => [...prev, ...urls]);
-    } catch (e) {
-      setPhotoError(e.message || "Upload failed.");
+    } catch (error) {
+      setPageError(error.message || "Could not save this product.")
     } finally {
-      setUploading(false);
+      setBusy(false)
     }
   }
 
-  function toggleColor(c) {
-    setColors((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
+  function buildCsvPreview(rows) {
+    return rows.map((row, index) => csvProductPreview(row, index + 2))
   }
 
-  function updateOption(i, key, value) {
-    setOptions((prev) => prev.map((o, idx) => (idx === i ? { ...o, [key]: value } : o)));
-  }
-
-  function validate() {
-    const e = {};
-    if (!name.trim()) e.name = "Enter the product name.";
-    if (!category) e.category = "Choose a category.";
-    if (!price || Number(price) <= 0) e.price = "Enter a price above 0.";
-    if (quantity !== "" && Number(quantity) < 0) e.quantity = "Quantity cannot be negative.";
-    setErrors(e);
-    return Object.keys(e).length === 0;
-  }
-
-  async function submit(status) {
-    setFormError("");
-    if (!validate()) return;
-    setBusy(true);
+  async function handleCsvFile(file) {
+    setCsvError("")
+    setCsvMessage("")
+    setCsvRows([])
+    if (!file) return
+    if (!file.name.toLowerCase().endsWith(".csv")) {
+      setCsvError("Choose a .csv file.")
+      return
+    }
     try {
-      await saveProduct({
-        ...(original || {}),
-        name: name.trim(),
-        category,
-        condition,
-        price: Number(price),
-        quantity: Number(quantity || 0),
-        colors,
-        options: options
-          .filter((o) => o.label.trim())
-          .map((o) => ({ label: o.label.trim(), extraPrice: Number(o.extraPrice || 0) })),
-        images,
-        status,
-      });
-      onDone();
-    } catch (e) {
-      setFormError(e.message || "Could not save. Please try again.");
-    } finally {
-      setBusy(false);
+      setCsvRows(buildCsvPreview(parseCsv(await file.text())))
+    } catch (error) {
+      setCsvError(error.message || "Could not parse this CSV.")
     }
   }
 
-  if (loading) return <p className="text-sm font-medium text-[#9AA6C4]">Loading…</p>;
+  function saveCsvTemplate() {
+    const blob = new Blob([createCsvTemplate()], { type: "text/csv;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement("a")
+    anchor.href = url
+    anchor.download = "skylarks-products-template.csv"
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+
+  async function importValidRows() {
+    const validRows = csvRows.filter((row) => row.errors.length === 0)
+    if (!validRows.length) return
+    setBusy(true)
+    setCsvError("")
+    setCsvMessage("")
+    let imported = 0
+    let latestProducts = [...items]
+    try {
+      for (const row of validRows) {
+        const payload = {
+          ...row.product,
+          slug: uniqueSlug(row.product.name, latestProducts),
+        }
+        const saved = await saveProduct(payload)
+        latestProducts = [...latestProducts, saved || payload]
+        imported += 1
+      }
+      setItems(await getProducts())
+      setCsvMessage(`Imported ${imported} product${imported === 1 ? "" : "s"}.`)
+    } catch (error) {
+      setCsvError(`Import stopped after ${imported} product${imported === 1 ? "" : "s"}: ${error.message || "request failed"}`)
+      try {
+        setItems(await getProducts())
+      } catch (refreshError) {
+        setCsvError((current) => `${current} Catalog refresh failed: ${refreshError.message || "unknown error"}`)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function toggleProduct(product) {
+    setPageError("")
+    if (product.status === "draft" && !canPublishProduct(product)) {
+      setPageError("Complete the product name, category, condition, and add 1–4 photos before publishing.")
+      return
+    }
+    try {
+      await setProductStatus(product.id, product.status === "live" ? "draft" : "live")
+      setItems(await getProducts())
+    } catch (error) {
+      setPageError(error.message || "Could not update product status.")
+    }
+  }
+
+  async function removeProduct(id) {
+    setPageError("")
+    try {
+      await deleteProduct(id)
+      setItems(await getProducts())
+      setDeleteId("")
+    } catch (error) {
+      setPageError(error.message || "Could not delete this product.")
+    }
+  }
+
+  if (loading) return <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">Loading catalog…</p>
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-extrabold md:text-3xl">
-          {editing ? "Edit " : "Upload "}
-          <span className="text-[#DDF94A]">{editing ? "gadget" : "stock"}</span>
-        </h1>
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
-          <button type="button" onClick={onDone} className="min-h-[48px] w-full rounded-2xl border border-[#2A3A60] bg-[#0F1830] px-5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] sm:w-auto">
-            Cancel
-          </button>
-          <button type="button" disabled={busy || uploading} onClick={() => submit("draft")} className="min-h-[48px] w-full rounded-2xl border border-[#2A3A60] bg-[#0F1830] px-5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] disabled:opacity-60 sm:w-auto">
-            Save as draft
-          </button>
-          <button type="button" disabled={busy || uploading} onClick={() => submit("live")} className="min-h-[48px] w-full rounded-2xl bg-[#DDF94A] px-5 text-[15px] font-bold text-[#0E0F0F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] disabled:opacity-60 sm:w-auto">
-            {busy ? "Saving…" : "Publish to storefront"}
-          </button>
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1456F0]">Admin workspace</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{editing ? "Edit Product" : "Post Product"}</h1>
+          <p className="mt-1 text-sm text-slate-500">Add and manage products in your catalog.</p>
         </div>
+        <button type="button" onClick={saveCsvTemplate} className="hidden min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:inline-flex">
+          <FiDownload aria-hidden /> Download Template
+        </button>
+      </header>
+
+      {pageError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{pageError}</p>}
+      {success && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">{success}</p>}
+
+      <section aria-label="Catalog summary" className="grid grid-cols-3 gap-3">
+        {[
+          ["Live Products", liveCount, FiBox, "text-[#1456F0]"],
+          ["Categories", categoryCount, FiTag, "text-violet-700"],
+          ["Drafts", draftCount, FiCheck, "text-slate-600"],
+        ].map(([label, value, Icon, tone]) => (
+          <article key={label} className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+            <div className="flex items-center gap-2 text-xs font-medium text-slate-500 sm:text-sm">
+              <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-50 ${tone}`}><Icon aria-hidden /></span>
+              <span className="truncate">{label}</span>
+            </div>
+            <p className={`mt-3 text-2xl font-bold tabular-nums ${tone}`}>{value}</p>
+          </article>
+        ))}
+      </section>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2">
+        <div role="tablist" aria-label="Product entry mode" className="grid w-full grid-cols-2 gap-1 sm:w-auto">
+          <button type="button" role="tab" aria-selected={mode === "single"} onClick={() => setMode("single")} className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${mode === "single" ? "bg-[#1456F0] text-white" : "text-slate-600 hover:bg-slate-50"}`}>Single Product</button>
+          <button type="button" role="tab" aria-selected={mode === "bulk"} onClick={() => setMode("bulk")} className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${mode === "bulk" ? "bg-[#1456F0] text-white" : "text-slate-600 hover:bg-slate-50"}`}>Bulk Upload CSV</button>
+        </div>
+        <button type="button" onClick={saveCsvTemplate} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:w-auto">
+          <FiDownload aria-hidden /> Template
+        </button>
       </div>
 
-      {formError && (
-        <p role="alert" className="mt-4 text-sm font-semibold text-[#FB8B04]">
-          {formError}
-        </p>
-      )}
-
-      <div className="mt-6 grid min-w-0 items-start gap-6 md:grid-cols-[3fr_2fr]">
-        <div className="min-w-0 rounded-3xl border border-[#1E2A45] bg-[#111A2E] p-4 sm:p-6">
-          <span className={LABEL}>Product photos</span>
-          <div
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              addFiles(e.dataTransfer.files);
-            }}
-            className="mt-2 flex flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed border-[#2A3A60] bg-[#0A1124] p-4 text-center sm:p-8"
-          >
-            <b className="text-base">Drop photos here</b>
-            <span className="text-sm font-medium text-[#9AA6C4] sm:text-[13px]">PNG or JPG, up to {MAX_PHOTOS} photos</span>
-            <button type="button" disabled={uploading} onClick={() => fileRef.current && fileRef.current.click()} className="mt-2 min-h-[44px] rounded-xl border border-[#2A3A60] bg-[#0F1830] px-4 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] disabled:opacity-60">
-              {uploading ? "Uploading…" : "Browse files"}
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              multiple
-              className="hidden"
-              aria-label="Choose product photos"
-              onChange={(e) => {
-                addFiles(e.target.files);
-                e.target.value = "";
-              }}
-            />
-          </div>
-          {photoError && <p role="alert" className={ERR}>{photoError}</p>}
-          {images.length > 0 && (
-            <ul className="mt-3 flex flex-wrap gap-3">
-              {images.map((src, i) => (
-                <li key={i} className="relative">
-                  <img src={src} alt={`Product photo ${i + 1}`} className="h-20 w-20 rounded-xl border border-[#2A3A60] object-cover" />
-                  <button
-                    type="button"
-                    aria-label={`Remove photo ${i + 1}`}
-                    onClick={() => setImages((prev) => prev.filter((_, idx) => idx !== i))}
-                    className="absolute -right-2 -top-2 flex h-11 w-11 items-center justify-center rounded-full bg-[#FB8B04] text-sm font-bold text-[#0E0F0F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A]"
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className="mt-5">
-            <label htmlFor="pf-name" className={LABEL}>Product name</label>
-            <input id="pf-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. iPhone 13 128GB" className={INPUT} />
-            {errors.name && <p role="alert" className={ERR}>{errors.name}</p>}
-          </div>
-
-          <div className="mt-5 grid min-w-0 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="pf-cat" className={LABEL}>Category</label>
-              <select id="pf-cat" value={category} onChange={(e) => setCategory(e.target.value)} className={INPUT}>
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-              {errors.category && <p role="alert" className={ERR}>{errors.category}</p>}
-            </div>
-            <div>
-              <label htmlFor="pf-qty" className={LABEL}>Quantity in stock</label>
-              <input id="pf-qty" type="number" min="0" value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="0" className={INPUT} />
-              {errors.quantity && <p role="alert" className={ERR}>{errors.quantity}</p>}
-            </div>
-          </div>
-
-          <div className="mt-5">
-            <span className={LABEL}>Condition</span>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {CONDITIONS.map((c) => (
-                <button key={c} type="button" aria-pressed={condition === c} onClick={() => setCondition(c)} className={pillClass(condition === c)}>
-                  {c}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-5">
-            <label htmlFor="pf-price" className={LABEL}>Starting price (₦)</label>
-            <input id="pf-price" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))} placeholder="0" className={INPUT} />
-            {errors.price && <p role="alert" className={ERR}>{errors.price}</p>}
-          </div>
-
-          <div className="mt-5">
-            <span className={LABEL}>Finish / colours</span>
-            <div className="mt-2 flex flex-wrap gap-3">
-              {COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  aria-label={`Colour ${c}`}
-                  aria-pressed={colors.includes(c)}
-                  onClick={() => toggleColor(c)}
-                  className={"h-11 w-11 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] " + (colors.includes(c) ? "ring-[3px] ring-[#4B7BFF] ring-offset-2 ring-offset-[#111A2E]" : "")}
-                  style={{ background: c }}
-                />
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-5">
-            <span className={LABEL}>Options / bundles</span>
-            {options.map((o, i) => (
-              <div key={i} className="mt-2 grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
-                <input aria-label={`Option ${i + 1} name`} value={o.label} onChange={(e) => updateOption(i, "label", e.target.value)} placeholder="e.g. 512GB" className="col-span-2 min-h-[48px] w-full min-w-0 rounded-xl border border-[#2A3A60] bg-[#0A1124] px-3.5 text-sm font-medium text-white placeholder:text-[#9AA6C4] focus:outline-none focus:ring-2 focus:ring-[#DDF94A] sm:col-span-1 sm:flex-1" />
-                <input aria-label={`Option ${i + 1} extra price`} inputMode="numeric" value={o.extraPrice} onChange={(e) => updateOption(i, "extraPrice", e.target.value.replace(/\D/g, ""))} placeholder="+₦ extra" className="min-h-[48px] w-full rounded-xl border border-[#2A3A60] bg-[#0A1124] px-3.5 text-sm font-medium text-white placeholder:text-[#9AA6C4] focus:outline-none focus:ring-2 focus:ring-[#DDF94A] sm:w-32" />
-                <button type="button" onClick={() => setOptions((prev) => prev.filter((_, idx) => idx !== i))} className="min-h-[44px] w-full rounded-xl border border-[#2A3A60] bg-[#0F1830] px-3 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A] sm:w-auto">
-                  Remove
-                </button>
+      {mode === "single" ? (
+        <>
+          <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(290px,0.9fr)]">
+            <section className={`${CARD} min-w-0`}>
+              <div className="mb-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-bold">{editing ? "Edit Product" : "Post New Product"}</h2>
+                  {editing && <button type="button" onClick={() => (onDone ? onDone() : navigate("/admin/products"))} className="min-h-8 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>}
+                </div>
+                <p className="mt-1 text-sm text-slate-500">Add a product with up to 4 photos</p>
               </div>
-            ))}
-            <button type="button" onClick={() => setOptions((prev) => [...prev, { label: "", extraPrice: "" }])} className="mt-3 min-h-[44px] rounded-xl border border-[#2A3A60] bg-[#0F1830] px-4 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DDF94A]">
-              + Add option
-            </button>
-          </div>
-        </div>
 
-        <div className="min-w-0 rounded-3xl border border-[#1E2A45] bg-[#111A2E] p-4 sm:p-6">
-          <h2 className="mb-3.5 text-2xl font-bold md:text-3xl">Storefront preview</h2>
-          <div className="overflow-hidden rounded-2xl border border-[#1E2A45] bg-[#0B1222]">
-            <div className="relative flex h-[170px] items-center justify-center bg-[#14203B]">
-              <span className="absolute left-3 top-3 rounded-full border border-[#1E2A45] bg-[#0A1124] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide">
-                {condition}
-              </span>
-              {images[0] ? (
-                <img src={images[0]} alt="" className="h-full w-full object-contain p-3 pt-10" />
-              ) : (
-                <div className="h-[90px] w-12 rounded-2xl border-4 border-[#4B7BFF] bg-[#0A1530]" aria-hidden="true" />
-              )}
-            </div>
-            <div className="flex flex-col gap-1.5 p-4">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#9AA6C4]">{category}</div>
-              <div className="min-w-0 break-words text-base font-bold sm:text-[17px]">{name.trim() || "[Product name]"}</div>
-              <div className="text-[13px] font-medium text-[#9AA6C4]">Starting at</div>
-              <div className="text-xl font-extrabold text-[#4B7BFF]">{price ? formatNaira(price) : "₦ [Price]"}</div>
-            </div>
+              <form onSubmit={(event) => { event.preventDefault(); submitProduct("live") }} className="space-y-4">
+                <section>
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="text-sm font-semibold">Product Images <span className="text-rose-600">*</span></label>
+                    <span className="text-xs font-medium tabular-nums text-slate-500">{form.images.length} / 4</span>
+                  </div>
+                  <div
+                    className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4"
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={(event) => { event.preventDefault(); handleImageFiles(event.dataTransfer.files) }}
+                  >
+                    {form.images.map((image, index) => (
+                      <div key={`${image.slice(0, 40)}-${index}`} className="group relative aspect-square overflow-hidden rounded-lg border border-slate-200 bg-white">
+                        <img src={image} alt={`${form.name || "Product"} photo ${index + 1}`} className="h-full w-full object-contain" />
+                        {index === 0
+                          ? <span className="absolute bottom-2 left-2 rounded-md bg-[#1456F0] px-2 py-1 text-[10px] font-bold text-white">Cover</span>
+                          : <button type="button" onClick={() => setCover(index)} className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-white/95 px-2 py-1 text-[10px] font-semibold text-slate-700 shadow-sm hover:text-[#1456F0]">Set Cover</button>}
+                        <button type="button" onClick={() => removeImage(index)} aria-label={`Remove product photo ${index + 1}`} className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full border border-slate-200 bg-white/95 text-slate-600 shadow-sm hover:text-rose-600">
+                          <FiX aria-hidden />
+                        </button>
+                      </div>
+                    ))}
+                    {form.images.length < 4 && (
+                      <button
+                        type="button"
+                        onClick={() => fileRef.current?.click()}
+                        disabled={uploading}
+                        className="flex aspect-square flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 px-2 text-center transition hover:border-blue-400 hover:bg-blue-50/40 disabled:opacity-60"
+                      >
+                        <FiUpload aria-hidden className="text-lg text-slate-500" />
+                        <span className="mt-2 text-xs font-semibold text-slate-700">{uploading ? "Preparing…" : "+ Add photo"}</span>
+                        <span className="mt-1 text-[10px] text-slate-500">{4 - form.images.length} slot{4 - form.images.length === 1 ? "" : "s"} left (max 4)</span>
+                      </button>
+                    )}
+                  </div>
+                  <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" aria-label="Add product images" onChange={(event) => { handleImageFiles(event.target.files); event.target.value = "" }} />
+                  <p className="mt-2 text-xs text-slate-500">JPG, PNG, or WEBP · Up to 4 images per product</p>
+                  {imageError && <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{imageError}</p>}
+                  {errors.images && <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{errors.images}</p>}
+                </section>
+
+                <div>
+                  <label htmlFor="admin-name" className="text-sm font-semibold">Product Name <span className="text-rose-600">*</span></label>
+                  <input id="admin-name" required value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="e.g. iPhone 16 Pro Max 256GB" className={INPUT} />
+                  {errors.name && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.name}</p>}
+                  {form.name.trim() && <p className="mt-1 text-xs text-slate-500">Slug: {uniqueSlug(form.name, items, productId)}</p>}
+                </div>
+
+                <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="admin-category" className="text-sm font-semibold">Category <span className="text-rose-600">*</span></label>
+                    <select id="admin-category" required value={form.category} onChange={(event) => updateField("category", event.target.value)} className={INPUT}>
+                      <option value="">Select category...</option>
+                      {CATEGORIES.map((category) => <option key={category.slug} value={category.slug}>{category.title}</option>)}
+                    </select>
+                    {errors.category && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.category}</p>}
+                  </div>
+                  <div>
+                    <label htmlFor="admin-condition" className="text-sm font-semibold">Condition <span className="text-rose-600">*</span></label>
+                    <select id="admin-condition" required value={form.condition} onChange={(event) => updateField("condition", event.target.value)} className={INPUT}>
+                      <option value="">Select condition...</option>
+                      {CONDITIONS.map((condition) => <option key={condition} value={condition}>{condition}</option>)}
+                    </select>
+                    {errors.condition && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.condition}</p>}
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="admin-price" className="text-sm font-semibold">Price (₦)</label>
+                  <input id="admin-price" type="number" min="0" step="any" value={form.price} onChange={(event) => updateField("price", event.target.value)} placeholder="Optional" className={INPUT} />
+                  {errors.price && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.price}</p>}
+                </div>
+
+                <section>
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <h3 className="text-sm font-semibold">Specifications</h3>
+                    <span className="text-xs text-slate-500">(Optional)</span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">Leave blank for items without specs (e.g., audio)</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {form.specs.map((spec, index) => (
+                      <span key={`${spec.label}-${spec.value}-${index}`} className="inline-flex max-w-full items-center gap-1 rounded-full border border-slate-200 bg-slate-50 py-1 pl-3 pr-1 text-xs text-slate-700">
+                        <span className="truncate">{spec.label}: {spec.value}</span>
+                        <button type="button" onClick={() => updateField("specs", form.specs.filter((_, specIndex) => specIndex !== index))} aria-label={`Remove ${spec.label} specification`} className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-white hover:text-rose-600"><FiX aria-hidden /></button>
+                      </span>
+                    ))}
+                    {!specEditorOpen && (
+                      <button type="button" onClick={() => setSpecEditorOpen(true)} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-dashed border-slate-300 px-3 text-xs font-semibold text-slate-600 hover:border-blue-400 hover:text-blue-700"><FiPlus aria-hidden />Add spec</button>
+                    )}
+                  </div>
+                  {specEditorOpen && (
+                    <div className="mt-3 grid gap-2 rounded-lg border border-dashed border-slate-300 p-3 sm:grid-cols-[1fr_1fr_auto_auto]">
+                      <input aria-label="Specification label" value={specDraft.label} onChange={(event) => setSpecDraft((current) => ({ ...current, label: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addSpecification() } }} placeholder="Label" className="min-h-9 min-w-0 rounded-md border border-slate-200 px-2.5 text-sm outline-none focus:border-blue-500" />
+                      <input aria-label="Specification value" value={specDraft.value} onChange={(event) => setSpecDraft((current) => ({ ...current, value: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addSpecification() } }} placeholder="Value" className="min-h-9 min-w-0 rounded-md border border-slate-200 px-2.5 text-sm outline-none focus:border-blue-500" />
+                      <button type="button" onClick={addSpecification} className="min-h-9 rounded-md bg-[#1456F0] px-3 text-xs font-semibold text-white hover:bg-blue-700">Add</button>
+                      <button type="button" onClick={() => { setSpecEditorOpen(false); setSpecDraft({ label: "", value: "" }); setErrors((current) => ({ ...current, specs: "" })) }} className="min-h-9 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
+                    </div>
+                  )}
+                  {errors.specs && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.specs}</p>}
+                </section>
+
+                <div>
+                  <label htmlFor="admin-description" className="text-sm font-semibold">Short Description</label>
+                  <textarea id="admin-description" rows="3" value={form.description} onChange={(event) => updateField("description", event.target.value)} placeholder="A short product description" className={`${INPUT} min-h-20 resize-y py-2.5`} />
+                </div>
+              </form>
+            </section>
+
+            <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+              <section className={CARD}>
+                <h2 className="text-base font-bold">Storefront Preview</h2>
+                <div className="mt-4 rounded-lg border border-slate-200 bg-white p-3">
+                  <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 sm:grid-cols-[112px_minmax(0,1fr)]">
+                    <ProductPhoto src={selectedPhoto} alt={form.name ? `${form.name} preview` : "Product photo preview"} className="aspect-square rounded-md border border-slate-100" />
+                    <div className="min-w-0 py-1">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{CATEGORIES.find((item) => item.slug === form.category)?.title || "CATEGORY"}</p>
+                      <p className="mt-1 break-words text-sm font-bold text-slate-900">{form.name || "Product name"}</p>
+                      <p className="mt-1 text-sm font-bold tabular-nums">{form.price.trim() ? formatNaira(Number(form.price)) : "—"}</p>
+                      {form.specs.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {form.specs.map((spec, index) => <span key={`${spec.label}-${index}`} className="max-w-full truncate rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-600">{spec.label}: {spec.value}</span>)}
+                        </div>
+                      )}
+                      {form.description.trim() && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-600">{form.description}</p>}
+                    </div>
+                  </div>
+                  {form.images.length > 1 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {form.images.map((image, index) => (
+                        <button key={`${image.slice(0, 40)}-preview-${index}`} type="button" onClick={() => setSelectedImage(index)} aria-label={`Preview product image ${index + 1}`} aria-pressed={selectedImage === index} className={`h-12 w-12 overflow-hidden rounded-md border bg-white ${selectedImage === index ? "border-2 border-[#1456F0]" : "border-slate-200"}`}>
+                          <img src={image} alt="" className="h-full w-full object-contain" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <p className="mt-3 text-[10px] italic text-slate-500">Read-only preview · No ordering in admin</p>
+                </div>
+              </section>
+
+              <section className={CARD}>
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor="admin-live-toggle" className="text-sm font-semibold">Live on Storefront</label>
+                  <button id="admin-live-toggle" type="button" role="switch" aria-checked={form.isPublished} onClick={() => updateField("isPublished", !form.isPublished)} className={`relative h-7 w-12 rounded-full transition ${form.isPublished ? "bg-emerald-500" : "bg-slate-300"}`}>
+                    <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition ${form.isPublished ? "left-6" : "left-1"}`} />
+                  </button>
+                </div>
+                <button type="button" disabled={!publishReady || !form.isPublished || priceError || busy || uploading} onClick={() => submitProduct("live")} className="mt-4 min-h-11 w-full rounded-lg bg-[#1456F0] px-4 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
+                  {busy ? "Saving…" : "Publish Product"}
+                </button>
+                <p className="mt-2 text-center text-xs text-slate-500">
+                  {!publishReady ? "Fill all required (*) fields to publish" : !form.isPublished ? "Turn on Live on Storefront to publish" : priceError ? "Enter a valid price to publish" : "Ready to publish"}
+                </p>
+                <button type="button" disabled={busy || uploading} onClick={() => submitProduct("draft")} className="mt-3 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60">
+                  {busy ? "Saving…" : "Save as Draft"}
+                </button>
+              </section>
+            </aside>
           </div>
-          <p className="my-4 flex items-start gap-2.5 text-sm font-medium text-[#C4CCE2] sm:text-[13px]">
-            <span className="mt-1.5 h-2.5 w-2.5 flex-none rounded-full bg-[#FB8B04]" aria-hidden="true" />
-            <span>
-              Publishing saves this item. The home page loads its products from the store, so only items you publish here appear to shoppers. Drafts stay hidden.
-            </span>
-          </p>
-          {editing && original && (
-            <p className="text-sm font-semibold text-[#9AA6C4] sm:text-[13px]">
-              Currently: {original.status === "live" ? "Live on storefront" : "Draft"}
-            </p>
+
+          <section className={CARD}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold">Recent Catalog Uploads</h2>
+                <p className="mt-1 text-xs text-slate-500">{filteredItems.length} matching catalog item(s)</p>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-slate-500">
+                <span>{currentPage} of {pageCount}</span>
+                <button type="button" aria-label="Previous page" disabled={currentPage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 disabled:opacity-40">‹</button>
+                <button type="button" aria-label="Next page" disabled={currentPage >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 disabled:opacity-40">›</button>
+              </div>
+            </div>
+            {visibleItems.length === 0 ? (
+              <p className="mt-5 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">No catalog items match the current search.</p>
+            ) : (
+              <>
+                <div className="mt-4 hidden overflow-x-auto lg:block">
+                  <table className="w-full min-w-[720px] text-left text-sm">
+                    <thead className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
+                      <tr><th className="py-3 pr-3">Product</th><th className="px-3 py-3">Category</th><th className="px-3 py-3">Condition</th><th className="px-3 py-3">Price</th><th className="px-3 py-3">Photos</th><th className="px-3 py-3">Status</th><th className="px-3 py-3 text-right">Actions</th></tr>
+                    </thead>
+                    <tbody>
+                      {visibleItems.map((product) => (
+                        <tr key={product.id} className="border-b border-slate-100 last:border-0">
+                          <td className="py-3 pr-3">
+                            <div className="flex min-w-0 items-center gap-3">
+                              <ProductPhoto src={product.images?.[0] || product.image || product.imageUrl} alt="" className="h-10 w-10 rounded-md border border-slate-200" />
+                              <span className="block truncate font-semibold">{product.name || "Untitled product"}</span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 text-slate-600">{CATEGORIES.find((item) => item.slug === product.category)?.title || product.category || "—"}</td>
+                          <td className="px-3 py-3 text-slate-600">{product.condition || "—"}</td>
+                          <td className="px-3 py-3 font-semibold tabular-nums">{formatNaira(product.price)}</td>
+                          <td className="px-3 py-3 text-slate-600">{Math.min(4, product.images?.length || (product.image ? 1 : 0))} / 4</td>
+                          <td className="px-3 py-3"><ProductStatus status={product.status} /></td>
+                          <td className="px-3 py-3">
+                            <div className="flex justify-end gap-1">
+                              <button type="button" onClick={() => navigate(`/admin/products/${encodeURIComponent(product.id)}/edit`)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">Edit</button>
+                              <button type="button" disabled={product.status !== "live" && !canPublishProduct(product)} title={product.status !== "live" && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before publishing." : undefined} onClick={() => toggleProduct(product)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.status === "live" ? "Unpublish" : "Publish"}</button>
+                              {deleteId === product.id
+                                ? <button type="button" onClick={() => removeProduct(product.id)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-rose-700">Confirm</button>
+                                : <button type="button" onClick={() => setDeleteId(product.id)} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"><FiTrash2 aria-hidden />Delete</button>}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="mt-3 divide-y divide-slate-100 lg:hidden">
+                  {visibleItems.map((product) => (
+                    <article key={product.id} className="flex min-w-0 gap-3 py-3">
+                      <ProductPhoto src={product.images?.[0] || product.image || product.imageUrl} alt="" className="h-14 w-14 shrink-0 rounded-md border border-slate-200" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2"><p className="break-words text-sm font-semibold">{product.name || "Untitled product"}</p><ProductStatus status={product.status} /></div>
+                        <p className="mt-1 truncate text-xs text-slate-500">{CATEGORIES.find((item) => item.slug === product.category)?.title || product.category || "—"} · {product.condition || "—"} · {formatNaira(product.price)}</p>
+                        <div className="mt-2 flex flex-wrap gap-3">
+                          <button type="button" onClick={() => navigate(`/admin/products/${encodeURIComponent(product.id)}/edit`)} className="text-xs font-semibold text-blue-700">Edit</button>
+                          <button type="button" disabled={product.status !== "live" && !canPublishProduct(product)} title={product.status !== "live" && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before publishing." : undefined} onClick={() => toggleProduct(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.status === "live" ? "Unpublish" : "Publish"}</button>
+                          {deleteId === product.id
+                            ? <button type="button" onClick={() => removeProduct(product.id)} className="text-xs font-semibold text-rose-700">Confirm delete</button>
+                            : <button type="button" onClick={() => setDeleteId(product.id)} className="text-xs font-semibold text-rose-600">Delete</button>}
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+        </>
+      ) : (
+        <section className={`${CARD} space-y-4`}>
+          <div>
+            <h2 className="text-lg font-bold">Bulk Upload CSV</h2>
+            <p className="mt-1 text-sm text-slate-500">Import product details and up to four image paths per row.</p>
+          </div>
+          <div
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => { event.preventDefault(); handleCsvFile(event.dataTransfer.files?.[0]) }}
+            className="flex min-h-36 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-center"
+          >
+            <FiUpload aria-hidden className="text-xl text-slate-500" />
+            <p className="mt-2 text-sm font-semibold">Drop a .csv file or browse</p>
+            <p className="mt-1 text-xs text-slate-500">Use the downloaded template. Separate multiple image paths with |.</p>
+            <input ref={csvRef} type="file" accept=".csv,text/csv" className="sr-only" aria-label="Choose CSV file" onChange={(event) => { handleCsvFile(event.target.files?.[0]); event.target.value = "" }} />
+            <button type="button" onClick={() => csvRef.current?.click()} className="mt-3 min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Browse CSV</button>
+          </div>
+          {csvError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{csvError}</p>}
+          {csvMessage && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{csvMessage}</p>}
+          {csvRows.length > 0 && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-slate-600">{csvRows.filter((row) => row.errors.length === 0).length} valid · {csvRows.filter((row) => row.errors.length > 0).length} errors</p>
+                <button type="button" disabled={busy || !csvRows.some((row) => row.errors.length === 0)} onClick={importValidRows} className="min-h-10 rounded-lg bg-[#1456F0] px-4 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50">{busy ? "Importing…" : "Import Valid Rows"}</button>
+              </div>
+              <div className="overflow-x-auto rounded-lg border border-slate-200">
+                <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr><th className="px-3 py-2.5">Row</th><th className="px-3 py-2.5">Product</th><th className="px-3 py-2.5">Category</th><th className="px-3 py-2.5">Condition</th><th className="px-3 py-2.5">Photos</th><th className="px-3 py-2.5">Validation</th></tr>
+                  </thead>
+                  <tbody>
+                    {csvRows.map((row) => (
+                      <tr key={`${row.rowNumber}-${row.name}`} className="border-t border-slate-100">
+                        <td className="px-3 py-3 tabular-nums text-slate-500">{row.rowNumber}</td>
+                        <td className="px-3 py-3 font-medium">{row.name}</td>
+                        <td className="px-3 py-3">{row.category}</td>
+                        <td className="px-3 py-3">{row.condition}</td>
+                        <td className="px-3 py-3">{row.imageCount} / 4</td>
+                        <td className={`max-w-[280px] px-3 py-3 text-xs ${row.errors.length ? "text-rose-600" : "text-emerald-700"}`}>{row.errors.join(" ") || "Ready to import"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <details className="text-xs text-slate-500">
+                <summary className="cursor-pointer font-semibold">CSV headers</summary>
+                <p className="mt-2 break-words leading-relaxed">{CSV_HEADERS.join(",")}</p>
+              </details>
+            </>
           )}
-        </div>
-      </div>
+        </section>
+      )}
     </div>
-  );
+  )
 }
