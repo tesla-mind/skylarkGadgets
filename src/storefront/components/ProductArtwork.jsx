@@ -2,18 +2,18 @@ import { useState } from "react"
 import { FiCamera, FiHeadphones, FiMonitor, FiPhone, FiWatch } from "react-icons/fi"
 import { LuGamepad2, LuDisc3 } from "react-icons/lu"
 
-export function ProductArtwork({ product, className = "w-full h-full" }) {
+export function ProductArtwork({ product, className = "w-full h-full", imageClassName = "h-full w-full object-contain" }) {
   if (product.imageUrl) {
-    return <ProductImage key={product.imageUrl} product={product} className={className} />
+    return <ProductImage key={product.imageUrl} product={product} className={imageClassName} fallbackClassName={className} />
   }
 
   return <ProductFallback product={product} className={className} />
 }
 
-function ProductImage({ product, className }) {
+function ProductImage({ product, className, fallbackClassName }) {
   const [imgError, setImgError] = useState(false)
-  if (imgError) return <ProductFallback product={product} className={className} />
-  return <img src={product.imageUrl} alt={product.name} loading="lazy" onError={() => setImgError(true)} className="h-full w-full object-contain" />
+  if (imgError) return <ProductFallback product={product} className={fallbackClassName} />
+  return <img src={product.imageUrl} alt={product.name} loading="lazy" onError={() => setImgError(true)} className={className} />
 }
 
 function ProductFallback({ product, className }) {
@@ -36,16 +36,10 @@ function ProductFallback({ product, className }) {
 
   const darkWell = ["#0b1526", "#101d33"].includes(product.bg?.toLowerCase())
   const yellowWell = product.bg?.toLowerCase() === "#f5c518"
-  const badgeStyle = darkWell
-    ? "bg-white/10 text-[#F5C518]"
-    : yellowWell
-      ? "bg-[#0B1526]/10 text-[#0B1526]"
-      : "bg-white text-[#2563EB]"
+  const iconColor = darkWell ? "text-[#F5C518]" : yellowWell ? "text-[#0B1526]" : "text-[#2563EB]"
 
-  return <div className={`${className} grid place-items-center`}>
-    <span className={`grid h-20 w-20 place-items-center rounded-2xl ${badgeStyle}`}>
-      <FallbackIcon name={icon} />
-    </span>
+  return <div className={`${className} ${iconColor}`}>
+    <FallbackIcon name={icon} />
   </div>
 }
 

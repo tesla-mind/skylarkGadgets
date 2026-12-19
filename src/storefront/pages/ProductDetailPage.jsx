@@ -44,6 +44,6 @@ export default function ProductDetailPage({ slug }) {
         <div className="mt-7 grid grid-cols-3 gap-3 border-t border-slate-100 pt-5 text-center text-[11px] text-slate-500"><span>Genuine products</span><span>Delivery nationwide</span><span>Here when you need us</span></div>
       </div>
     </section>
-    <section className="bg-[#F8FAFC]"><div className="mx-auto max-w-[1280px] px-6 py-12 sm:px-10 lg:px-10"><h2 className="text-2xl font-semibold leading-tight tracking-[-0.02em]">Worth a closer look.</h2><div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">{related.map((entry) => <ProductCard key={entry.slug} product={{ ...entry, categoryTitle: getCategory(entry.category)?.title }} />)}</div></div></section>
+    <section className="bg-[#F8FAFC]"><div className="mx-auto max-w-[1280px] px-3 py-12 sm:px-6 lg:px-8"><h2 className="text-2xl font-semibold leading-tight tracking-[-0.02em]">Worth a closer look.</h2><div className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4 lg:gap-5">{related.map((entry) => <ProductCard key={entry.slug} product={{ ...entry, categoryTitle: getCategory(entry.category)?.title }} />)}</div></div></section>
   </main>
 }
