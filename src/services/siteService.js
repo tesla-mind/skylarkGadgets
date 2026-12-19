@@ -1,6 +1,6 @@
 import { VITE_USE_MOCKS } from '../config/env.js'
 import { apiClient } from './apiClient.js'
-import { siteContentMock } from '../mocks/siteContent.mock.js'
+import { siteContentMock } from '../data/mocks/siteContent.mock.js'
 
 export const siteService = {
   async getSiteContent() {

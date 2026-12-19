@@ -1,50 +1,25 @@
-import PropTypes from 'prop-types'
-import { FiArrowDown, FiRotateCw, FiSmartphone, FiMonitor } from 'react-icons/fi'
-import { FaWhatsapp } from 'react-icons/fa'
-import { HardwareIcon } from './HardwareIcon.jsx'
-import { useTilt } from '../hooks/useTilt.js'
-import { useInspectStore } from '../store/useInspectStore.js'
-import { formatMoney } from '../utils/formatMoney.js'
-
-export function TrustPills() {
-  return <div className="flex flex-wrap gap-2 pt-2"><span className="px-3.5 py-1.5 rounded-full text-xs font-extrabold border" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--line)' }}>✓ Verified Quality</span><span className="px-3.5 py-1.5 rounded-full text-xs font-extrabold border" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--line)' }}>⚡ 24–48h Nationwide</span><span className="px-3.5 py-1.5 rounded-full text-xs font-extrabold border" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--line)' }}>🛡️ Warranty Backed</span><span className="px-3.5 py-1.5 rounded-full text-xs font-extrabold border" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--line)' }}>💳 Pay on Delivery</span></div>
+function StorefrontArt() {
+  return <svg viewBox="0 0 520 340" role="img" aria-label="SkyLarksPlace storefront" className="h-full w-full">
+    <defs><linearGradient id="store-floor" x1="0" y1="0" x2=".8" y2="1"><stop stopColor="#101D33" /><stop offset="1" stopColor="#060D17" /></linearGradient><linearGradient id="store-door" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#5A6877" /><stop offset="1" stopColor="#1A2938" /></linearGradient></defs>
+    <rect x="100" y="78" width="320" height="190" fill="#26394B" opacity=".48" stroke="#75899B" strokeOpacity=".35" />
+    <rect x="110" y="88" width="300" height="35" fill="#1A2B3D" /><text x="260" y="111" textAnchor="middle" fill="#AFC0D2" fontSize="12" fontFamily="Arial" fontWeight="700">SkyLarksPlace</text>
+    <rect x="112" y="123" width="296" height="145" fill="#1A2A3B" /><path d="M180 123H340V268H180Z" fill="url(#store-door)" /><path d="M196 139H324V268H196Z" fill="#26394A" stroke="#101D33" strokeWidth="12" />
+    <path d="M112 178H180M340 178H408M112 225H180M340 225H408" stroke="#5A6B7D" strokeWidth="2" opacity=".38" /><path d="M70 268H450L520 340H0Z" fill="url(#store-floor)" />
+  </svg>
 }
-TrustPills.propTypes = {}
 
-export function Hero({ featured, shelfProducts, dispatchText, whatsappNumber }) {
-  const tilt = useTilt()
-  const openInspect = useInspectStore((state) => state.openInspect)
+export default function Hero() {
   return (
-    <section id="top" className="relative overflow-hidden border-b" style={{ borderColor: 'var(--line)' }}>
-      <div className="portal-glow absolute inset-0 pointer-events-none" />
-      <div className="max-w-6xl mx-auto px-4 py-10 sm:py-16 grid lg:grid-cols-12 gap-8 lg:gap-10 items-center relative z-10">
-        <div className="lg:col-span-7 space-y-5">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-extrabold tracking-wider uppercase" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--line)', color: 'var(--amber)' }}><span className="w-2 h-2 rounded-full bg-skylark-amber animate-ping" />A Different Kind of Tech Store</div>
-          <h1 className="font-display text-5xl sm:text-7xl lg:text-[82px] leading-[0.94] uppercase tracking-tight" style={{ color: 'var(--text)' }}>Come on in.<br /><span className="text-transparent bg-clip-text bg-gradient-to-r from-skylark-blue via-blue-400 to-skylark-amber">Your next favourite</span><br />is inside.</h1>
-          <p className="text-base sm:text-lg max-w-xl leading-relaxed" style={{ color: 'var(--muted)' }}>Bringing the marketplace to you. Verified UK used &amp; brand-new phones, MacBooks, audio gear, and power accessories—tested, boxed, and delivered nationwide within <strong style={{ color: 'var(--text)' }}>3-4 days</strong>.</p>
-          <div className="flex flex-wrap items-center gap-3 pt-1"><a href="#products" className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full font-extrabold text-sm shadow-xl shadow-skylark-blue/30 transition hover:-translate-y-0.5" style={{ backgroundColor: 'var(--accent-pop)', color: 'var(--accent-pop-text)' }}>Browse the good stuff <FiArrowDown /></a><a href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noopener" className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full font-extrabold text-sm border transition hover:border-emerald-500" style={{ backgroundColor: 'var(--surface)', color: 'var(--text)', borderColor: 'var(--line)' }}><FaWhatsapp className="text-emerald-500" />Chat on WhatsApp</a></div>
-          <TrustPills />
+    <section id="top" className="relative min-h-[560px] overflow-hidden bg-gradient-to-b from-[#4A5A69] via-[#1B2735] to-[#0B1526] text-white">
+      <div className="absolute bottom-0 left-0 right-0 h-[38%] [clip-path:polygon(17%_100%,83%_100%,100%_0,0_0)] bg-[#101D33]" />
+      <div className="relative z-10 mx-auto grid min-h-[560px] max-w-[1280px] items-center gap-4 px-6 sm:px-10 lg:grid-cols-[44%_56%] lg:px-10">
+        <div className="py-12 lg:py-0">
+          <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F5C518]"><span className="h-2 w-2 rounded-full bg-[#F5C518]" />A DIFFERENT KIND OF TECH STORE</p>
+          <h1 className="mt-5 text-[50px] font-semibold leading-[1.08] tracking-[-0.025em] sm:text-[66px] lg:text-[76px]">Come on in.<br />Your next<br /><span className="text-[#F5C518]">favourite is<br />inside.</span></h1>
+          <p className="mt-6 text-sm font-normal leading-relaxed text-slate-200 sm:text-base">Thoughtful tech. Hands-on discovery.<br />The good stuff, all in one place.</p>
         </div>
-        <div className="lg:col-span-5 spatial-stage">
-          <div ref={tilt.ref} onMouseMove={tilt.onMouseMove} onMouseLeave={tilt.reset} style={{ ...tilt.style, background: 'linear-gradient(145deg, #0b2559 0%, #09152e 60%, #132c63 100%)', borderColor: 'rgba(255,255,255,0.16)' }} className="spatial-card-3d relative rounded-3xl p-6 sm:p-7 border shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between text-xs font-bold text-blue-200/80 mb-4"><span className="px-2.5 py-1 rounded-full bg-white/10 text-skylark-volt uppercase tracking-wider">Flagship Drop</span><span className="font-mono text-white/90">{dispatchText}</span></div>
-            <div className="relative rounded-2xl p-5 border border-white/10 bg-gradient-to-b from-skylark-blue/20 to-black/40 flex flex-col items-center justify-center min-h-[255px]">
-              <div className="absolute inset-x-8 top-3 bottom-3 border-x border-t border-skylark-amber/40 rounded-t-2xl pointer-events-none" /><div className="text-[10px] font-extrabold tracking-[0.28em] text-skylark-amber uppercase mb-2">SKYLARKS PLACE</div>
-              <div className="float-slow w-44 h-44 flex items-center justify-center cursor-pointer" title="Click to customize in 3D">{featured && <HardwareIcon type="phone" swatch={{ primary: '#1456f0', dark: '#0b2559', accent: '#f5a01a', glow: '#9ec1ff' }} />}</div>
-              {featured && <button type="button" onClick={() => openInspect(featured.id)} className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-xs font-extrabold border border-white/20 transition"><FiRotateCw />Inspect {featured.name.replace(' 256GB', '')} in 3D</button>}
-            </div>
-            <div className="grid grid-cols-2 gap-3 mt-4">
-              {shelfProducts.map((product, index) => (
-                <button type="button" key={product.id} onClick={() => openInspect(product.id)} className="text-left p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-skylark-blue/30 flex items-center justify-center shrink-0 text-lg">{index === 0 ? <FiSmartphone /> : <FiMonitor />}</div>
-                  <div className="min-w-0"><div className="text-xs font-extrabold text-white truncate">{product.name.replace(' 128GB', '').replace(' 13-inch M2', '')}</div><div className={`text-xs font-bold ${index === 0 ? 'text-skylark-amber' : 'text-skylark-volt'}`}>{formatMoney(product.price)}</div></div>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+        <div className="h-[240px] sm:h-[320px] lg:h-[420px]"><StorefrontArt /></div>
       </div>
     </section>
   )
 }
-Hero.propTypes = { featured: PropTypes.object, shelfProducts: PropTypes.arrayOf(PropTypes.object).isRequired, dispatchText: PropTypes.string.isRequired, whatsappNumber: PropTypes.string.isRequired }

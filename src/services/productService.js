@@ -1,8 +1,8 @@
 import { VITE_USE_MOCKS } from '../config/env.js'
 import { apiClient } from './apiClient.js'
-import { productsMock } from '../mocks/products.mock.js'
-import { categoriesMock } from '../mocks/categories.mock.js'
-import { swatchesMock } from '../mocks/swatches.mock.js'
+import { productsMock } from '../data/mocks/products.mock.js'
+import { categoriesMock } from '../data/mocks/categories.mock.js'
+import { swatchesMock } from '../data/mocks/swatches.mock.js'
 import { filterProducts } from '../utils/filterProducts.js'
 
 const delay = (value) => new Promise((resolve) => setTimeout(() => resolve(value), 350))

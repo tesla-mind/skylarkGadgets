@@ -1,15 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
 import './index.css'
-import AdminApp from './admin/AdminApp.jsx'
-import StorefrontRouter from './storefront/StorefrontRouter.jsx'
-
-if (window.location.pathname.replace(/\/+$/, '') === '/home') {
-  window.history.replaceState(window.history.state, '', `/${window.location.search}${window.location.hash}`)
-}
+import App from './App.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    {window.location.pathname.startsWith('/admin') ? <AdminApp /> : <StorefrontRouter />}
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
   </StrictMode>,
 )

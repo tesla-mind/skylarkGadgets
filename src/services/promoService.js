@@ -1,6 +1,6 @@
 import { VITE_USE_MOCKS } from '../config/env.js'
 import { apiClient } from './apiClient.js'
-import { promosMock } from '../mocks/promos.mock.js'
+import { promosMock } from '../data/mocks/promos.mock.js'
 
 export const promoService = {
   async validatePromo(code) {
