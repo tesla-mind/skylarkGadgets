@@ -4,8 +4,7 @@ import { categorizeByName, normalizeCategory } from "../utils/storefront/categor
 
 export { categorizeByName, normalizeCategory }
 
-// Replace this placeholder with the store's WhatsApp number in international format.
-export const WHATSAPP_NUMBER = "2348000000000"
+export const WHATSAPP_NUMBER = "2349030084125"
 export const FREE_DELIVERY_THRESHOLD = 250000
 export const STORE_LOCATION = "Lagos, Nigeria"
 
