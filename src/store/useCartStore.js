@@ -6,10 +6,10 @@ export const useCartStore = create((set, get) => ({
   items: {},
   promo: { valid: false, percent: 0, message: '', code: '' },
   drawerOpen: false,
-  addItem: (productId, colorId, specId) => set((state) => {
-    const key = cartKey(productId, colorId, specId)
+  addItem: (productId, specId) => set((state) => {
+    const key = cartKey(productId, specId)
     const existing = state.items[key]
-    return { items: { ...state.items, [key]: { productId, colorId, specId, qty: (existing?.qty || 0) + 1 } } }
+    return { items: { ...state.items, [key]: { productId, specId, qty: (existing?.qty || 0) + 1 } } }
   }),
   changeQty: (key, delta) => set((state) => {
     const item = state.items[key]
@@ -28,6 +28,6 @@ export const useCartStore = create((set, get) => ({
   clearCart: () => set({ items: {}, promo: { valid: false, percent: 0, message: '', code: '' } }),
   openDrawer: () => set({ drawerOpen: true }),
   closeDrawer: () => set({ drawerOpen: false }),
-  getTotals: (products, swatches) => calculateTotals(get().items, products, swatches, get().promo.percent),
+  getTotals: (products) => calculateTotals(get().items, products, get().promo.percent),
   getItemCount: () => Object.values(get().items).reduce((sum, item) => sum + item.qty, 0),
 }))

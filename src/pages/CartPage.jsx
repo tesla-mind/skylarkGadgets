@@ -30,8 +30,8 @@ export default function CartPage() {
         <section aria-label="Items in your bag" className="space-y-3 sm:space-y-4">
           {items.map(({ product, quantity }) => <article key={product.slug} className="rounded-none border border-slate-200 bg-white p-3 sm:p-4">
             <div className="flex items-start gap-3 sm:gap-4">
-              <Link to={`/product/${product.slug}`} aria-label={`View ${product.name}`} className="relative block aspect-square h-24 w-24 shrink-0 overflow-hidden rounded-none bg-slate-100 sm:h-28 sm:w-28" style={{ backgroundColor: product.bg }}>
-                <ProductArtwork product={product} className="grid h-full w-full place-items-center" imageClassName="block h-full w-full object-cover object-center" />
+              <Link to={`/product/${product.slug}`} aria-label={`View ${product.name}`} className="relative block aspect-square h-24 w-24 shrink-0 overflow-hidden rounded-none sm:h-28 sm:w-28">
+                <ProductArtwork product={product} imageClassName="block h-full w-full object-cover object-center" />
               </Link>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[10px] uppercase tracking-wide text-slate-500">{product.brand ? `${product.brand} · ` : ""}{getCategory(product.category)?.title || "Category pending"}</p>

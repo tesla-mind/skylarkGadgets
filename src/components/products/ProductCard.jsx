@@ -8,8 +8,6 @@ export default function ProductCard({ product, variant = "light" }) {
   const { addItem } = useCart()
   const dark = variant === "dark"
   const categoryTitle = product.categoryTitle || getCategory(product.category)?.title || "Category pending"
-  const defaultSurface = dark ? "#0B1526" : "#E5EBF3"
-  const fallbackSurface = ["#E5EBF3", "#F5C518", "#0B1526"].includes(product.bg?.toUpperCase()) ? product.bg : defaultSurface
   return (
     <article
       data-testid="product-card"
@@ -18,12 +16,10 @@ export default function ProductCard({ product, variant = "light" }) {
       <Link
         to={`/product/${product.slug}`}
         className="relative block h-[70%] w-full shrink-0 overflow-hidden rounded-none p-0"
-        style={{ backgroundColor: product.imageUrl ? product.bg || fallbackSurface : fallbackSurface }}
       >
         {!dark && product.badge && <span className="absolute left-2 top-2 rounded-none bg-[#2563EB] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">{product.badge}</span>}
         <ProductArtwork
           product={product}
-          className="grid h-full w-full place-items-center"
           imageClassName="block h-full w-full object-cover object-center transition-transform duration-300 ease-out group-hover:scale-[1.03]"
         />
       </Link>

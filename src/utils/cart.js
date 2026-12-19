@@ -1,8 +1,8 @@
-export function cartKey(productId, colorId, specId) {
-  return `${productId}|${colorId}|${specId}`
+export function cartKey(productId, specId) {
+  return `${productId}|${specId}`
 }
 
-export function calculateTotals(items, products, swatches, promoPercent = 0) {
+export function calculateTotals(items, products, promoPercent = 0) {
   let subtotal = 0
   let itemCount = 0
   const lines = Object.values(items).map((item) => {
@@ -12,8 +12,7 @@ export function calculateTotals(items, products, swatches, promoPercent = 0) {
     const lineTotal = unitPrice * item.qty
     subtotal += lineTotal
     itemCount += item.qty
-    const swatch = swatches.find((entry) => entry.id === item.colorId)
-    return { ...item, product, spec, swatch, unitPrice, lineTotal }
+    return { ...item, product, spec, unitPrice, lineTotal }
   })
   const discount = promoPercent ? Math.round(subtotal * (promoPercent / 100)) : 0
   return { subtotal, discount, total: subtotal - discount, itemCount, lines }

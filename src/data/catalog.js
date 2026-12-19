@@ -1,5 +1,5 @@
 import { productsMock } from "./mocks/products.mock.js"
-import { getMockImage, mockImageFilenames } from "../utils/storefront/mockImages.js"
+import { getMockImage } from "../utils/storefront/mockImages.js"
 import { categorizeByName, normalizeCategory } from "../utils/storefront/categories.js"
 
 export { categorizeByName, normalizeCategory }
@@ -9,16 +9,45 @@ export const WHATSAPP_NUMBER = "2348000000000"
 export const FREE_DELIVERY_THRESHOLD = 250000
 export const STORE_LOCATION = "Lagos, Nigeria"
 
-export const CATEGORIES = [
-  { slug: "phones", title: "Phones", tagline: "Big ideas. Pocket-size.", icon: "phone" },
-  { slug: "laptops", title: "Laptops", tagline: "Make room for big ideas.", icon: "laptop" },
-  { slug: "gaming-consoles", title: "Gaming consoles", tagline: "Power up your downtime.", icon: "console" },
-  { slug: "games", title: "Games", tagline: "Match day starts here.", icon: "game" },
-  { slug: "audio", title: "Audio", tagline: "Find your frequency.", icon: "audio" },
-  { slug: "cameras", title: "Cameras", tagline: "Keep the good bits.", icon: "camera" },
-  { slug: "accessories", title: "Accessories", tagline: "The little things that help.", icon: "plug" },
-  { slug: "wearables", title: "Wearables", tagline: "A little more in sync.", icon: "watch" },
+const categoryRecords = [
+  {
+    slug: "phones",
+    title: "Phones",
+    tagline: "Big ideas. Pocket-size.",
+    imagePath: "assets/Phones/iphones/iPhone 16 Pro Max 256GB.jpeg",
+  },
+  {
+    slug: "laptops",
+    title: "Laptops",
+    tagline: "Make room for big ideas.",
+    imagePath: "assets/laptops/macBook/MacBook Air 13-inch M4 16GB.jpeg",
+  },
+  {
+    slug: "gaming-consoles",
+    title: "Gaming consoles",
+    tagline: "Power up your downtime.",
+    imagePath: "assets/games/PlayStation 5 Slim Disc Edition.jpeg",
+  },
+  {
+    slug: "audio",
+    title: "Audio",
+    tagline: "Find your frequency.",
+    imagePath: "assets/Audio/headSet/WH-1000XM5 Headphones.jpeg",
+  },
+  {
+    slug: "wearables",
+    title: "Wearables",
+    tagline: "A little more in sync.",
+    imagePath: "assets/Watches/Watch Series 10 46mm.jpeg",
+  },
 ]
+
+export const CATEGORIES = categoryRecords
+  .map(({ imagePath, ...category }) => ({
+    ...category,
+    imageUrl: getMockImage(imagePath),
+  }))
+  .filter((category) => category.imageUrl)
 
 export const categories = CATEGORIES
 
@@ -30,10 +59,9 @@ const productRecords = [
     category: "wearables",
     name: "Watch Series 10 46mm",
     price: 690000,
-    thumb: "watch",
-    bg: "#FFFFFF",
     tags: ["everyday-edit"],
     specs: ["46mm display", "Advanced health insights", "Water resistant"],
+    galleryPaths: ["assets/Watches/Watch Series 10 46mm.jpeg"],
   },
   {
     id: "xm5",
@@ -43,10 +71,9 @@ const productRecords = [
     name: "WH-1000XM5 Headphones",
     price: 529000,
     badge: "SHORTLIST",
-    thumb: "headphones",
-    bg: "#F5C518",
     tags: ["everyday-edit", "shortlist"],
     specs: ["Active noise cancelling", "30-hour battery", "Bluetooth wireless"],
+    galleryPaths: ["assets/Audio/headSet/WH-1000XM5 Headphones.jpeg"],
   },
   {
     id: "charge-5",
@@ -55,10 +82,9 @@ const productRecords = [
     category: "audio",
     name: "Charge 5 Speaker",
     price: 279000,
-    thumb: "speaker",
-    bg: "#F5C518",
     tags: ["everyday-edit"],
     specs: ["Portable Bluetooth speaker", "Waterproof design", "Powerbank function"],
+    galleryPaths: ["assets/Audio/Speaker/Charge 5 Speaker.jpeg"],
   },
   {
     id: "airpods-pro",
@@ -68,10 +94,9 @@ const productRecords = [
     filterTags: ["accessories"],
     name: "AirPods Pro (2nd Gen)",
     price: 359000,
-    thumb: "airpods",
-    bg: "#FFFFFF",
     tags: ["everyday-edit"],
     specs: ["Active noise cancellation", "Personalised spatial audio", "USB-C charging case"],
+    galleryPaths: ["assets/Audio/earPods/AirPods Pro (2nd Gen).jpeg"],
   },
   {
     id: "iphone-16-pro",
@@ -81,10 +106,9 @@ const productRecords = [
     name: "iPhone 16 Pro Max 256GB",
     price: 1899000,
     badge: "SHORTLIST",
-    thumb: "iphone",
-    bg: "#0B1526",
     tags: ["shortlist"],
     specs: ["256GB storage", "Pro camera system", "All-day battery life"],
+    galleryPaths: ["assets/Phones/iphones/iPhone 16 Pro Max 256GB.jpeg"],
   },
   {
     id: "ps5-slim",
@@ -94,10 +118,9 @@ const productRecords = [
     name: "PlayStation 5 Slim Disc Edition",
     price: 989000,
     badge: "POPULAR",
-    thumb: "ps5",
-    bg: "#E5EBF3",
     tags: ["shortlist"],
     specs: ["Disc edition console", "Ultra-high-speed SSD", "DualSense controller"],
+    galleryPaths: ["assets/games/PlayStation 5 Slim Disc Edition.jpeg"],
   },
   {
     id: "macbook-m4",
@@ -107,10 +130,9 @@ const productRecords = [
     name: "MacBook Air 13-inch M4 16GB",
     price: 2199000,
     badge: "NEW IN",
-    thumb: "macbook",
-    bg: "#E5EBF3",
     tags: ["shortlist"],
     specs: ["Apple M4 chip", "16GB unified memory", "13-inch Liquid Retina display"],
+    galleryPaths: ["assets/laptops/macBook/MacBook Air 13-inch M4 16GB.jpeg"],
   },
 ]
 
@@ -121,17 +143,16 @@ function getLegacyBrand(name) {
   return "UNBRANDED"
 }
 
-function getLegacyArtwork(id) {
-  if (id.startsWith("iphone-")) return "phone"
-  if (id.startsWith("samsung-") || id.startsWith("google-")) return "phone"
-  if (id.includes("speaker")) return "speaker"
-  if (id.includes("headset")) return "headphones"
-  if (id.includes("watch")) return "watch"
-  if (id.includes("airpods")) return "airpods"
-  if (id.includes("macbook")) return "laptop"
-  if (id.includes("charger")) return "charger"
-  if (id.includes("power-bank")) return "power-bank"
-  return "router"
+const legacyImagePathsById = {
+  "iphone-14-pro-128": ["assets/Phones/iphones/iPhone 14 Pro 128GB.jpeg"],
+  "iphone-13-128": ["assets/Phones/iphones/iPhone 13 128GB.jpeg"],
+  "samsung-s26-ultra-256": ["assets/Phones/samsungs/Samsung Galaxy S26 Ultra 256GB.jpeg"],
+  "google-pixel-9-128": ["assets/Phones/google/Google Pixel 9 128GB.jpeg"],
+  "portable-bluetooth-speaker": ["assets/Audio/Speaker/Charge 5 Speaker.jpeg"],
+  "pro-headset": ["assets/Audio/headSet/WH-1000XM5 Headphones.jpeg"],
+  "apple-watch-series-9-45": ["assets/Watches/Apple Watch Series 9 45mm.jpeg"],
+  "airpods-pro-2-usbc": ["assets/Audio/earPods/AirPods Pro (2nd Gen).jpeg"],
+  "macbook-air-m2-13": ["assets/laptops/macBook/MacBook Air 13-inch M2.jpeg"],
 }
 
 const legacyProducts = productsMock.map((product) => ({
@@ -142,14 +163,13 @@ const legacyProducts = productsMock.map((product) => ({
   category: categorizeByName(product.name),
   price: product.price,
   badge: product.tag,
-  thumb: getLegacyArtwork(product.id),
-  bg: product.categoryId === "lap" ? "#E5EBF3" : product.categoryId === "spk" || product.categoryId === "head" ? "#F5C518" : "#FFFFFF",
   tags: [],
   filterTags: [],
   specs: product.specs.map((spec) => spec.label),
   options: product.specs,
   imageFile: null,
   imageUrl: null,
+  galleryPaths: legacyImagePathsById[product.id] || [],
 }))
 
 const namedImageProducts = [
@@ -160,8 +180,6 @@ const namedImageProducts = [
     brand: "DELL",
     category: categorizeByName("Dell Latitude 3190 2-in-1"),
     price: null,
-    thumb: "laptop",
-    bg: "#E5EBF3",
     tags: [],
     filterTags: [],
     specs: [],
@@ -179,8 +197,6 @@ const namedImageProducts = [
     brand: "HP",
     category: categorizeByName("HP EliteBook 645 G9"),
     price: null,
-    thumb: "laptop",
-    bg: "#E5EBF3",
     tags: [],
     filterTags: [],
     specs: [],
@@ -198,8 +214,6 @@ const namedImageProducts = [
     brand: "HP",
     category: categorizeByName("HP EliteBook 835 G8"),
     price: null,
-    thumb: "laptop",
-    bg: "#E5EBF3",
     tags: [],
     filterTags: [],
     specs: [],
@@ -217,8 +231,6 @@ const namedImageProducts = [
     brand: "LENOVO",
     category: categorizeByName("Lenovo ThinkPad T480"),
     price: null,
-    thumb: "laptop",
-    bg: "#E5EBF3",
     tags: [],
     filterTags: [],
     specs: [],
@@ -236,8 +248,6 @@ const namedImageProducts = [
     brand: "APPLE",
     category: categorizeByName("iPhone 18 Pro 256GB"),
     price: null,
-    thumb: "phone",
-    bg: "#FFFFFF",
     tags: [],
     filterTags: [],
     specs: [],
@@ -256,14 +266,13 @@ const namedImageProducts = [
     brand: "SAMSUNG",
     category: categorizeByName("Samsung Galaxy S21 128GB"),
     price: null,
-    thumb: "phone",
-    bg: "#FFFFFF",
     tags: [],
     filterTags: [],
     specs: [],
     galleryPaths: [
       "assets/Phones/samsungs/S21128GB .jpg.jpeg",
       "assets/Phones/samsungs/S21128GB .jpg (2).jpeg",
+      "assets/Phones/samsungs/S21128GB .jpg (3).jpeg",
     ],
   },
 ]
@@ -279,7 +288,7 @@ export const PRODUCTS = allProductRecords.map((product) => {
   }))
   const primaryImage = imageGallery[0]
   const imageFile = record.imageFile || primaryImage?.imageFile || null
-  const imageUrl = record.imageUrl || (imageFile ? getMockImage(imageFile) : null)
+  const imageUrl = record.imageUrl || primaryImage?.imageUrl || null
   return {
     ...record,
     category: categorizeByName(record.name),
@@ -287,7 +296,7 @@ export const PRODUCTS = allProductRecords.map((product) => {
     imageUrl,
     imageGallery,
   }
-})
+}).filter((product) => product.imageUrl)
 
 export const products = PRODUCTS
 
@@ -320,7 +329,6 @@ export function getProductSearchText(product) {
 if (import.meta.env.DEV) {
   const assignedImages = new Map()
   const imageProducts = PRODUCTS.filter((product) => product.imageUrl)
-  const fallbackProducts = PRODUCTS.filter((product) => !product.imageUrl)
   const duplicateImages = []
   const unmatchedCategories = []
 
@@ -331,25 +339,21 @@ if (import.meta.env.DEV) {
 
     for (const imageUrl of [product.imageUrl, ...(product.imageGallery || []).map((image) => image.imageUrl)].filter(Boolean)) {
       const previousProduct = assignedImages.get(imageUrl)
-      if (previousProduct && previousProduct !== product.id) {
-        duplicateImages.push(`${previousProduct} and ${product.id}`)
-      } else {
-        assignedImages.set(imageUrl, product.id)
+      if (
+        previousProduct
+        && previousProduct.id !== product.id
+        && previousProduct.name.toLowerCase() !== product.name.toLowerCase()
+        && previousProduct.category !== product.category
+      ) {
+        duplicateImages.push(`${previousProduct.id} and ${product.id}`)
+      } else if (!previousProduct) {
+        assignedImages.set(imageUrl, product)
       }
     }
   }
 
-  const knownMockFiles = new Set(mockImageFilenames.map((filename) => filename.toLowerCase()))
-  const missingFiles = PRODUCTS.flatMap((product) => [
-    product.imageFile,
-    ...(product.imageGallery || []).map((image) => image.imageFile),
-  ])
-    .filter((filename) => filename && !knownMockFiles.has(filename.toLowerCase()))
-  if (missingFiles.length) {
-    console.warn(`[SkyLarksPlace] Product image file(s) not found: ${missingFiles.join(", ")}`)
-  }
   if (duplicateImages.length) {
     console.warn(`[SkyLarksPlace] Duplicate images: ${JSON.stringify(duplicateImages)}`)
   }
-  console.info(`[SkyLarksPlace] Products: ${PRODUCTS.length} | Real images: ${imageProducts.length} | Icon fallbacks: ${fallbackProducts.length} | Duplicate images: ${JSON.stringify(duplicateImages)} | Unmatched categories: ${JSON.stringify(unmatchedCategories)}`)
+  console.info(`[SkyLarksPlace] Products: ${PRODUCTS.length} | Real images: ${imageProducts.length} | Duplicate images: ${JSON.stringify(duplicateImages)} | Unmatched categories: ${JSON.stringify(unmatchedCategories)}`)
 }

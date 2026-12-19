@@ -250,12 +250,12 @@ function ShowcasePanel({
                 aria-label={`${product.name}, ${price}`}
                 className="group flex min-w-0 items-center gap-2.5 rounded-xl overflow-hidden border border-white/10 bg-[#101D33]/90 p-1.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F5C518] hover:bg-[#13233D] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5C518]"
               >
-                <span className="relative aspect-square h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-[#0B1526] xl:h-[60px] xl:w-[60px]">
+                <span className="relative aspect-square h-14 w-14 shrink-0 overflow-hidden rounded-lg xl:h-[60px] xl:w-[60px]">
                   <span className="block h-full w-full transition-transform duration-300 group-hover:scale-[1.05]">
                     <ProductArtwork
                       product={product}
-                      className="flex h-full w-full items-center justify-center"
                       imageClassName="h-full w-full object-contain p-1"
+                      loading="eager"
                     />
                   </span>
                 </span>

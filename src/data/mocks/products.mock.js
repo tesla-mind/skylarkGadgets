@@ -1,4 +1,18 @@
-export const productsMock = [
+import { getMockImage } from '../../utils/storefront/mockImages.js'
+
+const imagePathsByProductId = {
+  'iphone-14-pro-128': 'assets/Phones/iphones/iPhone 14 Pro 128GB.jpeg',
+  'iphone-13-128': 'assets/Phones/iphones/iPhone 13 128GB.jpeg',
+  'samsung-s26-ultra-256': 'assets/Phones/samsungs/Samsung Galaxy S26 Ultra 256GB.jpeg',
+  'google-pixel-9-128': 'assets/Phones/google/Google Pixel 9 128GB.jpeg',
+  'portable-bluetooth-speaker': 'assets/Audio/Speaker/Charge 5 Speaker.jpeg',
+  'pro-headset': 'assets/Audio/headSet/WH-1000XM5 Headphones.jpeg',
+  'apple-watch-series-9-45': 'assets/Watches/Apple Watch Series 9 45mm.jpeg',
+  'airpods-pro-2-usbc': 'assets/Audio/earPods/AirPods Pro (2nd Gen).jpeg',
+  'macbook-air-m2-13': 'assets/laptops/macBook/MacBook Air 13-inch M2.jpeg',
+}
+
+const productRecords = [
   { id: 'iphone-14-pro-128', name: 'iPhone 14 Pro 128GB', categoryId: 'uk', price: 729800, tag: 'UK Used • Grade A+', specs: [{ id: '128gb', label: '128GB', delta: 0 }, { id: '256gb', label: '256GB', delta: 85000 }, { id: '20w-charger', label: '+20W Charger', delta: 18000 }] },
   { id: 'iphone-13-128', name: 'iPhone 13 128GB', categoryId: 'uk', price: 495000, tag: 'UK Used • Clean', specs: [{ id: '128gb', label: '128GB', delta: 0 }, { id: '256gb', label: '256GB', delta: 65000 }, { id: 'magsafe-pack', label: '+MagSafe Pack', delta: 25000 }] },
   { id: 'samsung-s26-ultra-256', name: 'Samsung Galaxy S26 Ultra 256GB', categoryId: 'new', price: 1499800, tag: 'Brand New', specs: [{ id: '256gb', label: '256GB', delta: 0 }, { id: '512gb', label: '512GB', delta: 160000 }, { id: 'buds-bundle', label: '+Buds Bundle', delta: 120000 }] },
@@ -12,3 +26,13 @@ export const productsMock = [
   { id: '65w-fast-charger-usbc', name: '65W fast charger (USB-C)', categoryId: 'chg', price: 19500, tag: 'GaN SuperFast', specs: [{ id: 'single-brick', label: 'Single Brick', delta: 0 }, { id: '100w-cable', label: '+100W Braided Cable', delta: 6500 }, { id: '2-pack', label: '2-Pack', delta: 17000 }] },
   { id: '20000mah-power-bank', name: '20,000mAh power bank', categoryId: 'pb', price: 34500, tag: '22.5W PD', specs: [{ id: '20000mah', label: '20,000mAh', delta: 0 }, { id: '30000mah', label: '30,000mAh', delta: 14500 }, { id: 'travel-pouch', label: '+Travel Pouch', delta: 4000 }] },
 ]
+
+const productsWithImages = productRecords.map((product) => ({
+  ...product,
+  imageUrl: imagePathsByProductId[product.id]
+    ? getMockImage(imagePathsByProductId[product.id])
+    : null,
+}))
+
+export const productsMock = productsWithImages.filter((product) => product.imageUrl)
+export const excludedProductsMock = productsWithImages.filter((product) => !product.imageUrl)
