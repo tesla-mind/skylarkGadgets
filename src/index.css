@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+/* *{
+  border:1px solid red;
+} */
+
 @font-face {
   font-family: "Outfit Regular";
   src: url("https://ng.oraimo.com/font/Outfit-Regular.ttf") format("truetype");

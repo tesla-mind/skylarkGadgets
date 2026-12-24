@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { adminLogin } from "../../utils/admin/api.js";
 
+
 function Icon({ name, size = 20, className = "" }) {
   const icons = {
     cart: (
@@ -77,12 +78,9 @@ function Icon({ name, size = 20, className = "" }) {
 function Brand() {
   return (
     <div className="relative z-[2] inline-flex w-fit items-center gap-3 text-[#102D4F]">
-      <span className="grid h-12 w-12 flex-none place-items-center text-[#174A7E]">
-        <Icon name="cart" size={29} />
-      </span>
+     
       <span className="flex flex-col leading-[1.2]">
-        <strong className="text-[19px] font-bold tracking-[-0.035em]">Skylark's Place</strong>
-        <span className="mt-[3px] text-[13px] font-medium text-[#5B7FA3]">Gadgets Store</span>
+       <img src="/SkylarkLogo2.svg" alt="logo" className=" h-[60px] w-[210px] mr-[100px]" />
       </span>
     </div>
   );
@@ -222,14 +220,14 @@ export default function AdminLogin({ onSuccess }) {
   }
 
   return (
-    <main className="isolate flex min-h-dvh w-full flex-col overflow-x-hidden bg-[radial-gradient(ellipse_at_90%_0%,rgba(220,232,243,0.5),transparent_38%),linear-gradient(160deg,#F3F7FB,#DCE8F3)] font-admin text-[#102D4F] antialiased md:grid md:h-dvh md:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)] md:overflow-hidden md:bg-[#F3F7FB]">
+    <main className="isolate flex min-h-dvh w-full flex-col overflow-x-hidden bg-[radial-gradient(ellipse_at_90%_0%,rgb(0, 102, 204),transparent_38%),linear-gradient(160deg,#F3F7FB,#DCE8F3)] font-admin text-[#102D4F] antialiased md:grid md:h-dvh md:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)] md:overflow-hidden md:bg-[#F3F7FB]">
       <section
         className="relative isolate z-0 hidden h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[radial-gradient(ellipse_at_92%_9%,rgba(91,127,163,0.28),transparent_38%),radial-gradient(ellipse_at_16%_83%,rgba(220,232,243,0.75),transparent_45%),linear-gradient(140deg,#FFFFFF_0%,#F3F7FB_52%,#DCE8F3_100%)] p-[clamp(32px,5vw,72px)] before:pointer-events-none before:absolute before:-right-[24%] before:-top-[30%] before:z-[-1] before:h-[78%] before:w-[78%] before:rounded-full before:border before:border-[rgba(40,96,144,0.13)] before:shadow-[0_0_0_34px_rgba(40,96,144,0.035),0_0_0_78px_rgba(40,96,144,0.025)] before:content-[''] after:pointer-events-none after:absolute after:-bottom-[34%] after:-left-[16%] after:-right-[12%] after:h-[49%] after:rotate-[-8deg] after:rounded-[50%_50%_0_0] after:bg-[linear-gradient(145deg,rgba(91,127,163,0.2),rgba(16,45,79,0.08))] after:content-[''] md:flex md:p-[34px] lg:p-[clamp(32px,5vw,72px)]"
         aria-label="Skylark's Place"
       >
         <Brand />
-        <div className="relative z-10 mt-[clamp(58px,11vh,112px)] max-w-[520px] md:mt-[9vh] xl:mt-[clamp(58px,11vh,112px)]">
-          <h2 className="m-0 text-[clamp(40px,4.2vw,62px)] font-semibold leading-[1.04] tracking-[-0.055em] text-[#102D4F] md:text-[clamp(38px,4.6vw,50px)] xl:text-[clamp(40px,4.2vw,62px)]">
+        <div className="relative z-10 mt-[clamp(58px,11vh,112px)] max-w-[520px] md:mt-[1vh] xl:mt-[11px]">
+          <h2 className=" text-[clamp(40px,4.2vw,62px)] font-semibold leading-[1.04] tracking-[-0.055em] text-[#012448] md:text-[clamp(38px,4.6vw,50px)] xl:text-[clamp(40px,4.2vw,62px)]">
             Manage Your Store
             <br />
             with <span>Ease</span>
@@ -247,12 +245,8 @@ export default function AdminLogin({ onSuccess }) {
       >
         <form onSubmit={handleSubmit} className="w-full max-w-[420px] rounded-[25px] border border-[#000000] bg-[rgba(255,255,255,0.96)] px-6 py-5 sm:px-8 sm:py-8 md:max-w-[400px] md:rounded-[28px] md:px-[clamp(28px,3.2vw,44px)] md:py-[clamp(34px,3.6vw,48px)]">
           <header className="mb-5 text-center sm:mb-8">
-            <div className="mx-auto mb-2 grid h-14 w-14 place-items-center rounded-[20px] border border-[#DCE8F3] bg-[linear-gradient(145deg,#F3F7FB,#DCE8F3)] text-[#174A7E] sm:mb-4 sm:h-[72px] sm:w-[72px] md:mb-[15px] md:h-[78px] md:w-[78px] md:rounded-3xl">
-              <Icon
-                name="shield"
-                size={56}
-                className="h-12 w-12 sm:h-14 sm:w-14"
-              />
+            <div className="mx-auto mb-2 grid h-14 w-14 place-items-center rounded-[20px] border border-[#DCE8F3]  sm:mb-4 sm:h-[72px] sm:w-[72px] md:mb-[15px] md:h-[78px] md:w-[78px] md:rounded-3xl">
+             <img src="/skylarkLogo.svg" alt="logo" className="h-[30px] w-[120px] lg:h-[61px] lg:w-[160px]" />
             </div>
             <h1 className="m-0 text-[28px] font-semibold leading-[1.18] tracking-[-0.045em] text-[#102D4F] sm:text-[30px] md:text-[clamp(27px,2.4vw,32px)]">
               Admin <span>Sign In</span>
