@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react"
 import { FiMenu, FiSearch, FiShoppingBag, FiX } from "react-icons/fi"
-import { FaWhatsapp } from "react-icons/fa"
+// import { FaWhatsapp } from "react-icons/fa"
 import { NavLink, useLocation } from "react-router-dom"
 import { Link } from "./common/StorefrontLink.jsx"
 import { useCart } from "../hooks/useCart.js"
-import { buildWhatsAppInquiryUrl } from "../utils/storefront/whatsapp.js"
+// import { buildWhatsAppInquiryUrl } from "../utils/storefront/whatsapp.js"
 
 const mainLinks = [
   ["Home", "/"],
@@ -43,7 +43,8 @@ export default function Navbar() {
     <>
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-[72px] max-w-[1280px] items-center gap-4 px-4 sm:px-6 lg:px-10">
-          <Link to="/" className="shrink-0 text-xl font-bold tracking-[-0.03em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">SkyLarksPlace.</Link>
+          {/* <Link to="/" className="shrink-0 text-xl font-bold tracking-[-0.03em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">SkyLarksPlace.</Link> */}
+          <img src="./SkylarkLogo2.svg" alt="logo" className="h-[30px] w-[120px] lg:h-[100px] lg:w-[160px]" />
           <nav aria-label="Primary navigation" className="mx-auto hidden items-center gap-4 lg:flex lg:gap-5 xl:gap-7">
             {mainLinks.map(([label, to]) => <NavLink key={to} to={to} end className={({ isActive }) => `whitespace-nowrap text-sm font-medium transition hover:text-[#2563EB] ${isActive ? "text-[#2563EB]" : "text-[#0B1526]"}`}>{label}</NavLink>)}
             {/* <a href={buildWhatsAppInquiryUrl("Hello SkyLarksPlace, I'd like to place an order.")} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium transition hover:text-[#25D366]"><FaWhatsapp aria-hidden className="text-[#25D366]" />Order via WhatsApp</a> */}
@@ -77,7 +78,8 @@ export default function Navbar() {
         className={`fixed inset-y-0 left-0 z-50 flex w-[82vw] max-w-[320px] flex-col rounded-none border-r border-slate-200 bg-white shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:hidden ${menuOpen ? "pointer-events-auto translate-x-0" : "pointer-events-none -translate-x-full"}`}
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-5 pt-[calc(env(safe-area-inset-top)+1.25rem)]">
-          <Link to="/" onClick={() => setMenuLocation(null)} className="text-xl font-bold tracking-[-0.03em]">SkyLarksPlace.</Link>
+       
+          <img src="./SkylarkLogo2.svg" alt="logo" className="h-[30px] w-[120px]" />
           <button type="button" onClick={() => setMenuLocation(null)} aria-label="Close navigation menu" className="grid h-10 w-10 place-items-center rounded-none border border-slate-200 transition-colors hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"><FiX aria-hidden /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-4 py-3">
@@ -90,9 +92,9 @@ export default function Navbar() {
             <span className="grid h-6 min-w-6 place-items-center bg-[#2563EB] px-1 text-[10px] font-bold text-white" data-testid="cart-count">{itemCount}</span>
           </Link>
         </div>
-        <div className="px-4 pb-[env(safe-area-inset-bottom)]">
+        {/* <div className="px-4 pb-[env(safe-area-inset-bottom)]">
           <a href={buildWhatsAppInquiryUrl("Hello SkyLarksPlace, I'd like to place an order.")} target="_blank" rel="noopener noreferrer" onClick={() => setMenuLocation(null)} className="mb-4 flex min-h-12 items-center justify-center gap-2 bg-[#25D366] px-4 text-sm font-semibold text-[#062913] transition-colors hover:bg-[#20c35e]"><FaWhatsapp aria-hidden />Order via WhatsApp</a>
-        </div>
+        </div> */}
       </nav>
     </>
   )
