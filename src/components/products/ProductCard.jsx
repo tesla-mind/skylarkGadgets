@@ -14,7 +14,7 @@ export default function ProductCard({ product, variant = "light" }) {
       className={`group flex h-[330px] w-full min-w-0 flex-col overflow-hidden rounded-none border shadow-none transition-colors sm:h-[390px] lg:h-[430px] ${dark ? "border-white/10 bg-[#101D33] text-white hover:border-white/30" : "border-slate-200 bg-white text-[#0B1526] hover:border-slate-400"}`}
     >
       <Link
-        to={`/product/${product.slug}`}
+        to={`/product/${product.id}`}
         className="relative block h-[70%] w-full shrink-0 overflow-hidden rounded-none p-0"
       >
         {!dark && product.badge && <span className="absolute left-2 top-2 rounded-none bg-[#2563EB] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">{product.badge}</span>}
@@ -26,7 +26,7 @@ export default function ProductCard({ product, variant = "light" }) {
       <div className="flex min-h-0 flex-1 flex-col justify-between p-2.5 sm:p-3.5 lg:p-4">
         <div className="min-w-0">
           <p className={`truncate text-[10px] uppercase tracking-wide ${dark ? "text-slate-400" : "text-slate-500"}`}>{product.brand} · {categoryTitle}</p>
-          <Link to={`/product/${product.slug}`} className={`mt-1 line-clamp-2 text-xs font-semibold leading-snug sm:text-sm ${dark ? "text-white" : "text-[#0B1526]"}`}>{product.name}</Link>
+          <Link to={`/product/${product.id}`} className={`mt-1 line-clamp-2 text-xs font-semibold leading-snug sm:text-sm ${dark ? "text-white" : "text-[#0B1526]"}`}>{product.name}</Link>
         </div>
         <div className="flex min-w-0 items-center justify-between gap-1">
           <span className={`min-w-0 font-semibold ${product.price == null ? "flex-1 text-[10px] leading-tight sm:text-xs" : "whitespace-nowrap text-xs tabular-nums sm:text-sm"} ${dark ? "text-white" : "text-[#0B1526]"}`}>{formatNaira(product.price)}</span>

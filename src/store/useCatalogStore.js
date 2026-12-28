@@ -30,7 +30,12 @@ export const useCatalogStore = create((set, get) => ({
       ])
       set({ products, categories, loading: false })
     } catch (error) {
-      set({ loading: false, error: error.message || 'Unable to load gadgets.' })
+      set({
+        products: [],
+        categories: [],
+        loading: false,
+        error: error.message || 'Unable to load catalog data.',
+      })
     }
   },
   setActiveCategory: (activeCategory) => set({ activeCategory }),
@@ -45,7 +50,11 @@ export const useCatalogStore = create((set, get) => ({
       if (requestId === latestSearchRequest) set({ products: result.items, loading: false })
     } catch (error) {
       if (requestId === latestSearchRequest) {
-        set({ loading: false, error: error.message || 'Unable to search gadgets.' })
+        set({
+          products: [],
+          loading: false,
+          error: error.message || 'Unable to search catalog data.',
+        })
       }
     }
   },

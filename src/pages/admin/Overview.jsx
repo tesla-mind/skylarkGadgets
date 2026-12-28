@@ -1,22 +1,26 @@
 import { useEffect, useMemo, useState } from "react"
 import { useOutletContext } from "react-router-dom"
 import { FiArrowRight, FiBox, FiPlus, FiTag, FiFileText } from "react-icons/fi"
-import { getProducts } from "../../utils/admin/api.js"
-import { CATEGORIES, formatNaira } from "../../utils/admin/constants.js"
+import { getCategories, getProducts } from "../../utils/admin/api.js"
+import { formatNaira } from "../../utils/admin/constants.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
 
 export default function Overview({ onAdd, onEdit, onGoProducts }) {
   const context = useOutletContext() || {}
   const searchQuery = context.searchQuery || ""
   const [products, setProducts] = useState([])
+  const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
   useEffect(() => {
     let active = true
-    getProducts()
-      .then((result) => {
-        if (active) setProducts(result)
+    Promise.all([getProducts(), getCategories()])
+      .then(([result, availableCategories]) => {
+        if (active) {
+          setProducts(result)
+          setCategories(availableCategories)
+        }
       })
       .catch((loadError) => {
         if (active) setError(loadError.message || "Could not load catalog data.")
@@ -27,18 +31,18 @@ export default function Overview({ onAdd, onEdit, onGoProducts }) {
     return () => { active = false }
   }, [])
 
-  const liveCount = products.filter((product) => product.status === "live").length
-  const draftCount = products.filter((product) => product.status === "draft").length
-  const activeCategoryCount = new Set(products.map((product) => product.category).filter(Boolean)).size
+  const activeCount = products.filter((product) => product.isActive).length
+  const inactiveCount = products.filter((product) => !product.isActive).length
+  const activeCategoryCount = categories.length
   const recent = useMemo(() => [...products]
     .filter((product) => productMatchesSearch(product, searchQuery))
     .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime())
     .slice(0, 5), [products, searchQuery])
 
   const metrics = [
-    { label: "Live Products", value: liveCount, icon: FiBox, color: "bg-blue-50 text-blue-700" },
+    { label: "Active Products", value: activeCount, icon: FiBox, color: "bg-blue-50 text-blue-700" },
     { label: "Categories", value: activeCategoryCount, icon: FiTag, color: "bg-violet-50 text-violet-700" },
-    { label: "Drafts", value: draftCount, icon: FiFileText, color: "bg-slate-100 text-slate-700" },
+    { label: "Inactive Products", value: inactiveCount, icon: FiFileText, color: "bg-slate-100 text-slate-700" },
   ]
 
   return (
@@ -77,19 +81,19 @@ export default function Overview({ onAdd, onEdit, onGoProducts }) {
                 <button type="button" onClick={onGoProducts} className="shrink-0 text-xs font-semibold text-blue-700 hover:text-blue-800">View catalog <FiArrowRight aria-hidden className="ml-1 inline" /></button>
               </div>
               <div className="divide-y divide-slate-100 px-4 sm:px-5">
-                {CATEGORIES.map((category) => {
+                {categories.length ? categories.map((category) => {
                   const count = products.filter((product) => product.category === category.slug).length
-                  const live = products.filter((product) => product.category === category.slug && product.status === "live").length
+                  const activeCount = products.filter((product) => product.category === category.slug && product.isActive).length
                   const width = products.length ? `${Math.max(4, (count / products.length) * 100)}%` : "0%"
                   return (
                     <div key={category.slug} className="flex items-center gap-3 py-3">
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2 text-sm"><span className="truncate font-medium">{category.title}</span><span className="shrink-0 text-xs tabular-nums text-slate-500">{live} live · {count} total</span></div>
+                        <div className="flex items-center justify-between gap-2 text-sm"><span className="truncate font-medium">{category.title}</span><span className="shrink-0 text-xs tabular-nums text-slate-500">{activeCount} active · {count} total</span></div>
                         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-[#1456F0]" style={{ width }} /></div>
                       </div>
                     </div>
                   )
-                })}
+                }) : <p className="py-6 text-center text-sm text-slate-500">No category data available yet.</p>}
               </div>
             </section>
 
@@ -108,16 +112,16 @@ export default function Overview({ onAdd, onEdit, onGoProducts }) {
                           {image ? <img src={image} alt="" className="h-full w-full object-contain" /> : <span aria-hidden className="h-5 w-5 rounded border border-dashed border-slate-300" />}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold">{product.name || "Untitled product"}</p>
-                          <p className="truncate text-xs text-slate-500">{CATEGORIES.find((item) => item.slug === product.category)?.title || product.category || "—"} · {formatNaira(product.price)}</p>
+                          <p className="truncate text-sm font-semibold">{product.name || "Data not available yet."}</p>
+                          <p className="truncate text-xs text-slate-500">{categories.find((item) => item.slug === product.category)?.title || product.category || "—"} · {formatNaira(product.price)}</p>
                         </div>
-                        <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${product.status === "draft" ? "bg-slate-100 text-slate-600" : "bg-emerald-50 text-emerald-700"}`}>{product.status === "draft" ? "Draft" : "Live"}</span>
+                        <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${product.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{product.isActive ? "Active" : "Inactive"}</span>
                         <button type="button" onClick={() => onEdit(product.id)} className="shrink-0 text-xs font-semibold text-blue-700">Edit</button>
                       </li>
                     )
                   })}
                 </ul>
-              ) : <p className="px-5 py-8 text-center text-sm text-slate-500">{products.length ? "No products match your search." : "Products you add will appear here."}</p>}
+              ) : <p className="px-5 py-8 text-center text-sm text-slate-500">{products.length ? "No products match your search." : "No data available yet."}</p>}
             </section>
           </div>
         </>

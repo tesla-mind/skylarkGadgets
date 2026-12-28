@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom"
-import { isLoggedIn, logout } from "../../utils/admin/api.js"
+import { logout, setSessionInvalidationHandler, validateSession } from "../../utils/admin/api.js"
 import AdminLogin from "./AdminLogin.jsx"
 import AdminLayout from "../../components/admin/AdminLayout.jsx"
 import Overview from "./Overview.jsx"
@@ -16,7 +16,8 @@ function EditProductForm() {
 }
 
 export default function AdminApp() {
-  const [authed, setAuthed] = useState(isLoggedIn())
+  const [authed, setAuthed] = useState(false)
+  const [checkingSession, setCheckingSession] = useState(true)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -32,6 +33,32 @@ export default function AdminApp() {
     }
   }, [])
 
+  useEffect(() => {
+    let active = true
+    setSessionInvalidationHandler(() => {
+      setAuthed(false)
+      setCheckingSession(false)
+      navigate("/admin/login", { replace: true })
+    })
+    validateSession()
+      .then((valid) => {
+        if (!active) return
+        setAuthed(valid)
+        setCheckingSession(false)
+        if (!valid) navigate("/admin/login", { replace: true })
+      })
+      .catch(() => {
+        if (!active) return
+        setAuthed(false)
+        setCheckingSession(false)
+        navigate("/admin/login", { replace: true })
+      })
+    return () => {
+      active = false
+      setSessionInvalidationHandler(null)
+    }
+  }, [navigate])
+
   const handleLogout = () => {
     logout()
     setAuthed(false)
@@ -40,7 +67,9 @@ export default function AdminApp() {
 
   return (
     <div className={`fixed inset-0 z-[9999] overflow-auto ${authed ? "bg-[#F4F6F9] text-[#0B1526]" : "bg-[#060B17] text-white"}`}>
-      {authed ? (
+      {checkingSession ? (
+        <p className="p-6 text-center text-sm text-slate-400">Verifying admin session…</p>
+      ) : authed ? (
         <Routes>
           <Route element={<AdminLayout onLogout={handleLogout} />}>
             <Route index element={<ProductForm />} />

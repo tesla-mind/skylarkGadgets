@@ -7,19 +7,20 @@ import {
   FiImage,
   FiPlus,
   FiTag,
-  FiTrash2,
   FiUpload,
   FiX,
 } from "react-icons/fi"
 import {
-  deleteProduct,
+  getAttributes,
+  getBrands,
+  getCategories,
+  getProduct,
   getProducts,
   saveProduct,
   setProductStatus,
   uploadImage,
 } from "../../utils/admin/api.js"
-import { API_URL } from "../../utils/admin/env.js"
-import { CATEGORIES, CONDITIONS, formatNaira } from "../../utils/admin/constants.js"
+import { formatNaira } from "../../utils/admin/constants.js"
 import { CSV_HEADERS, createCsvTemplate, parseCsv } from "../../utils/admin/csv.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
 
@@ -36,7 +37,7 @@ function emptyForm() {
     specs: [],
     description: "",
     images: [],
-    isPublished: true,
+    isActive: true,
   }
 }
 
@@ -58,18 +59,23 @@ function productSpecs(value) {
 
 function formFromProduct(product) {
   const images = Array.isArray(product.images)
-    ? product.images.filter((image) => typeof image === "string" && image).slice(0, 4)
+    ? product.images.map((image) => typeof image === "string"
+      ? image
+      : image.url || image.secureUrl || image.secure_url || image.imageUrl || "")
+      .filter(Boolean).slice(0, 4)
     : [product.image || product.imageUrl].filter((image) => typeof image === "string" && image).slice(0, 4)
 
   return {
     name: product.name || "",
-    category: product.category || "",
+    category: typeof product.category === "object"
+      ? product.category.slug || product.category.id || product.category._id || ""
+      : product.category || "",
     condition: product.condition || "",
     price: product.price == null ? "" : String(product.price),
     specs: productSpecs(product.specs),
     description: product.description || "",
     images,
-    isPublished: product.status !== "draft",
+    isActive: Boolean(product.isActive),
   }
 }
 
@@ -109,32 +115,32 @@ function csvImages(value) {
   return String(value || "").split("|").map((image) => image.trim()).filter(Boolean)
 }
 
-function csvProductPreview(row, rowNumber) {
+function csvProductPreview(row, rowNumber, categories) {
   const errors = []
   const name = String(row.name || "").trim()
   const categoryValue = String(row.category || "").trim().toLowerCase()
-  const category = CATEGORIES.find((item) => item.slug === categoryValue || item.title.toLowerCase() === categoryValue)
+  const category = categories.find((item) => item.slug === categoryValue || item.title.toLowerCase() === categoryValue)
   const conditionValue = String(row.condition || "").trim()
-  const condition = CONDITIONS.find((item) => item.toLowerCase() === conditionValue.toLowerCase())
+  const condition = conditionValue
   const priceValue = String(row.price || "").trim()
   const price = priceValue ? Number(priceValue) : null
   const images = csvImages(row.images)
-  const statusValue = String(row.status || "live").trim().toLowerCase()
-  const status = statusValue === "draft" ? "draft" : statusValue === "live" ? "live" : ""
+  const isActiveValue = String(row.isActive || "").trim().toLowerCase()
+  const isActive = isActiveValue === "true" ? true : isActiveValue === "false" ? false : null
 
   if (!name) errors.push("Product name is required.")
   if (!category) errors.push("Choose a valid category.")
-  if (!condition) errors.push("Choose a valid condition.")
+  if (!condition) errors.push("Choose a condition.")
   if (priceValue && (!Number.isFinite(price) || price < 0)) errors.push("Price must be a non-negative number.")
-  if (images.length < 1 || images.length > 4) errors.push("Add between 1 and 4 image paths.")
-  if (images.some((image) => !image.startsWith("/mock/assets/") && !/^https?:\/\//i.test(image))) {
-    errors.push("Image paths must use /mock/assets/ or an absolute URL.")
-  }
-  if (!status) errors.push('Status must be "live" or "draft".')
+  if (images.length > 4) errors.push("Add no more than 4 images.")
+  if (images.length) errors.push("CSV image URLs cannot be registered. Leave Images blank and add photos in the product editor.")
+  if (isActive && !images.length) errors.push("Import without images as inactive, then add photos before activating.")
+  if (isActive === null) errors.push('isActive must be "true" or "false".')
 
   return {
     rowNumber,
-    name: name || "Untitled product",
+    name,
+    categoryId: category?.id || category?._id || "",
     category: category?.title || categoryValue || "—",
     condition: condition || conditionValue || "—",
     imageCount: images.length,
@@ -146,42 +152,9 @@ function csvProductPreview(row, rowNumber) {
       price: priceValue ? price : null,
       specs: parseSpecifications(row.specifications),
       description: String(row.description || "").trim(),
-      images,
-      image: images[0] || "",
-      status,
-      inStock: true,
+      isActive: false,
     },
   }
-}
-
-function makeLocalImage(file) {
-  return new Promise((resolve, reject) => {
-    const objectUrl = URL.createObjectURL(file)
-    const image = new Image()
-    image.onerror = () => {
-      URL.revokeObjectURL(objectUrl)
-      reject(new Error(`Could not read "${file.name}" as an image.`))
-    }
-    image.onload = () => {
-      try {
-        const longestSide = Math.max(image.naturalWidth, image.naturalHeight)
-        if (!longestSide) throw new Error(`Image "${file.name}" has invalid dimensions.`)
-        const scale = Math.min(1, 1000 / longestSide)
-        const canvas = document.createElement("canvas")
-        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
-        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
-        const context = canvas.getContext("2d")
-        if (!context) throw new Error("Image processing is unavailable in this browser.")
-        context.drawImage(image, 0, 0, canvas.width, canvas.height)
-        resolve(canvas.toDataURL("image/jpeg", 0.8))
-      } catch (error) {
-        reject(error)
-      } finally {
-        URL.revokeObjectURL(objectUrl)
-      }
-    }
-    image.src = objectUrl
-  })
 }
 
 function ProductPhoto({ src, alt = "", className = "" }) {
@@ -194,9 +167,8 @@ function ProductPhoto({ src, alt = "", className = "" }) {
   )
 }
 
-function ProductStatus({ status }) {
-  const isDraft = status === "draft"
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${isDraft ? "bg-slate-100 text-slate-600" : "bg-emerald-50 text-emerald-700"}`}>{isDraft ? "Draft" : "Live"}</span>
+function ProductStatus({ isActive }) {
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{isActive ? "Active" : "Inactive"}</span>
 }
 
 function canPublishProduct(product) {
@@ -211,6 +183,10 @@ export default function ProductForm({ productId, onDone }) {
   const fileRef = useRef(null)
   const csvRef = useRef(null)
   const [items, setItems] = useState([])
+  const [categories, setCategories] = useState([])
+  const [pendingImages, setPendingImages] = useState([])
+  const pendingImagesRef = useRef(pendingImages)
+  pendingImagesRef.current = pendingImages
   const [loading, setLoading] = useState(true)
   const [mode, setMode] = useState("single")
   const [form, setForm] = useState(emptyForm)
@@ -227,17 +203,27 @@ export default function ProductForm({ productId, onDone }) {
   const [csvError, setCsvError] = useState("")
   const [csvMessage, setCsvMessage] = useState("")
   const [page, setPage] = useState(1)
-  const [deleteId, setDeleteId] = useState("")
   const editing = Boolean(productId)
+
+  useEffect(() => () => {
+    pendingImagesRef.current.forEach((image) => URL.revokeObjectURL(image.previewUrl))
+  }, [])
 
   useEffect(() => {
     let active = true
-    getProducts()
-      .then((products) => {
+    Promise.all([
+      getProducts(),
+      getCategories(),
+      getBrands(),
+      getAttributes(),
+      productId ? getProduct(productId) : Promise.resolve(null),
+    ])
+      .then(([products, availableCategories, , , fetchedProduct]) => {
         if (!active) return
         setItems(products)
+        setCategories(availableCategories)
         if (productId) {
-          const product = products.find((item) => item.id === productId)
+          const product = fetchedProduct || products.find((item) => item.id === productId)
           if (product) setForm(formFromProduct(product))
           else setPageError("Product not found in the admin catalog.")
         }
@@ -257,9 +243,9 @@ export default function ProductForm({ productId, onDone }) {
   const pageCount = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
   const visibleItems = filteredItems.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
-  const liveCount = items.filter((product) => product.status === "live").length
-  const draftCount = items.filter((product) => product.status === "draft").length
-  const categoryCount = new Set(items.map((product) => product.category).filter(Boolean)).size
+  const activeCount = items.filter((product) => product.isActive).length
+  const inactiveCount = items.filter((product) => !product.isActive).length
+  const categoryCount = categories.length
   const selectedPhoto = form.images[selectedImage] || ""
   const publishReady = Boolean(
     form.images.length >= 1
@@ -295,12 +281,23 @@ export default function ProductForm({ productId, onDone }) {
 
     setUploading(true)
     try {
-      const prepared = await Promise.all(accepted.map((file) => (
-        API_URL ? uploadImage(file) : makeLocalImage(file)
-      )))
+      const prepared = await Promise.all(accepted.map(async (file) => {
+        if (file.size > 10 * 1024 * 1024) {
+          throw new Error(`"${file.name}" exceeds the 10 MiB image limit.`)
+        }
+        if (typeof createImageBitmap !== "function") {
+          throw new Error("Image dimension validation is not supported in this browser.")
+        }
+        const bitmap = await createImageBitmap(file)
+        const valid = bitmap.width <= 1600 && bitmap.height <= 1600
+        bitmap.close()
+        if (!valid) throw new Error(`"${file.name}" exceeds 1600 × 1600 pixels.`)
+        return { file, previewUrl: URL.createObjectURL(file) }
+      }))
+      setPendingImages((current) => [...current, ...prepared])
       setForm((current) => ({
         ...current,
-        images: [...current.images, ...prepared].slice(0, 4),
+        images: [...current.images, ...prepared.map((image) => image.previewUrl)].slice(0, 4),
       }))
     } catch (error) {
       setImageError(error.message || "Could not prepare the selected images.")
@@ -310,6 +307,12 @@ export default function ProductForm({ productId, onDone }) {
   }
 
   function removeImage(index) {
+    const image = form.images[index]
+    const pending = pendingImages.find((item) => item.previewUrl === image)
+    if (pending) {
+      URL.revokeObjectURL(pending.previewUrl)
+      setPendingImages((current) => current.filter((item) => item !== pending))
+    }
     setForm((current) => ({
       ...current,
       images: current.images.filter((_, imageIndex) => imageIndex !== index),
@@ -346,19 +349,19 @@ export default function ProductForm({ productId, onDone }) {
   function validateProduct() {
     const nextErrors = {}
     if (!form.name.trim()) nextErrors.name = "Product name is required."
-    if (!CATEGORIES.some((category) => category.slug === form.category)) nextErrors.category = "Choose a category."
-    if (!CONDITIONS.includes(form.condition)) nextErrors.condition = "Choose a condition."
+    if (!categories.some((category) => category.slug === form.category)) nextErrors.category = "Choose a category."
+    if (!form.condition.trim()) nextErrors.condition = "Enter a condition."
     if (form.images.length < 1 || form.images.length > 4) nextErrors.images = "Add between 1 and 4 product images."
     if (priceError) nextErrors.price = "Enter a valid non-negative price."
     setErrors(nextErrors)
     return Object.keys(nextErrors).length === 0
   }
 
-  async function submitProduct(status) {
+  async function submitProduct(isActive) {
     setPageError("")
     setSuccess("")
-    if (status === "live" && !form.isPublished) return
-    if (status === "live" && !validateProduct()) return
+    if (isActive && !form.isActive) return
+    if (isActive && !validateProduct()) return
     if (priceError) {
       setErrors((current) => ({ ...current, price: "Enter a valid non-negative price." }))
       return
@@ -366,30 +369,51 @@ export default function ProductForm({ productId, onDone }) {
 
     const slug = uniqueSlug(form.name, items, productId)
     const preparedImages = form.images.slice(0, 4)
+    const hasPendingUploads = preparedImages.some((image) =>
+      pendingImages.some((pending) => pending.previewUrl === image))
     const payload = {
       ...(productId ? { id: productId } : {}),
       name: form.name.trim(),
       slug,
-      category: form.category,
       condition: form.condition,
       price: form.price === "" ? null : Number(form.price),
       specs: form.specs.map(({ label, value }) => ({ label: label.trim(), value: value.trim() })),
       description: form.description.trim(),
-      images: preparedImages,
-      image: preparedImages[0] || "",
-      status,
-      inStock: true,
+      isActive: Boolean(isActive && !hasPendingUploads),
     }
 
     setBusy(true)
     try {
-      await saveProduct(payload)
+      const selectedCategory = categories.find((category) => category.slug === form.category)
+      const categoryId = selectedCategory?.id || selectedCategory?._id
+      if (!categoryId) throw new Error("The selected category is missing its backend id.")
+      const saved = await saveProduct(payload, { categoryId })
+      const savedProductId = saved?.id || saved?._id || saved?.product?.id || productId
+      if (!savedProductId) throw new Error("The product response did not include an id.")
+      for (const [index, image] of preparedImages.entries()) {
+        const pending = pendingImages.find((item) => item.previewUrl === image)
+        if (!pending) continue
+        const uploadedUrl = await uploadImage(savedProductId, pending.file, {
+          altText: form.name.trim(),
+          isPrimary: index === 0,
+          sortOrder: index,
+        })
+        setForm((current) => ({
+          ...current,
+          images: current.images.map((currentImage) => currentImage === image ? uploadedUrl : currentImage),
+        }))
+        setPendingImages((current) => current.filter((item) => item !== pending))
+        URL.revokeObjectURL(pending.previewUrl)
+      }
+      if (isActive && hasPendingUploads) await setProductStatus(savedProductId, true)
       setItems(await getProducts())
-      setSuccess(status === "live" ? "Product published." : "Draft saved.")
+      setSuccess(isActive ? "Product activated." : "Product saved as inactive.")
       if (editing) {
         onDone?.()
-      } else if (status === "live") {
+      } else if (isActive) {
         setForm(emptyForm())
+        pendingImages.forEach((image) => URL.revokeObjectURL(image.previewUrl))
+        setPendingImages([])
         setSelectedImage(0)
       }
     } catch (error) {
@@ -400,7 +424,7 @@ export default function ProductForm({ productId, onDone }) {
   }
 
   function buildCsvPreview(rows) {
-    return rows.map((row, index) => csvProductPreview(row, index + 2))
+    return rows.map((row, index) => csvProductPreview(row, index + 2, categories))
   }
 
   async function handleCsvFile(file) {
@@ -443,7 +467,7 @@ export default function ProductForm({ productId, onDone }) {
           ...row.product,
           slug: uniqueSlug(row.product.name, latestProducts),
         }
-        const saved = await saveProduct(payload)
+        const saved = await saveProduct(payload, { categoryId: row.categoryId })
         latestProducts = [...latestProducts, saved || payload]
         imported += 1
       }
@@ -463,26 +487,15 @@ export default function ProductForm({ productId, onDone }) {
 
   async function toggleProduct(product) {
     setPageError("")
-    if (product.status === "draft" && !canPublishProduct(product)) {
-      setPageError("Complete the product name, category, condition, and add 1–4 photos before publishing.")
+    if (!product.isActive && !canPublishProduct(product)) {
+      setPageError("Complete the product name, category, condition, and add 1–4 photos before activating.")
       return
     }
     try {
-      await setProductStatus(product.id, product.status === "live" ? "draft" : "live")
+      await setProductStatus(product.id, !product.isActive)
       setItems(await getProducts())
     } catch (error) {
       setPageError(error.message || "Could not update product status.")
-    }
-  }
-
-  async function removeProduct(id) {
-    setPageError("")
-    try {
-      await deleteProduct(id)
-      setItems(await getProducts())
-      setDeleteId("")
-    } catch (error) {
-      setPageError(error.message || "Could not delete this product.")
     }
   }
 
@@ -506,9 +519,9 @@ export default function ProductForm({ productId, onDone }) {
 
       <section aria-label="Catalog summary" className="grid grid-cols-3 gap-3">
         {[
-          ["Live Products", liveCount, FiBox, "text-[#1456F0]"],
+          ["Active Products", activeCount, FiBox, "text-[#1456F0]"],
           ["Categories", categoryCount, FiTag, "text-violet-700"],
-          ["Drafts", draftCount, FiCheck, "text-slate-600"],
+          ["Inactive Products", inactiveCount, FiCheck, "text-slate-600"],
         ].map(([label, value, Icon, tone]) => (
           <article key={label} className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
             <div className="flex items-center gap-2 text-xs font-medium text-slate-500 sm:text-sm">
@@ -542,7 +555,7 @@ export default function ProductForm({ productId, onDone }) {
                 <p className="mt-1 text-sm text-slate-500">Add a product with up to 4 photos</p>
               </div>
 
-              <form onSubmit={(event) => { event.preventDefault(); submitProduct("live") }} className="space-y-4">
+              <form onSubmit={(event) => { event.preventDefault(); submitProduct(true) }} className="space-y-4">
                 <section>
                   <div className="flex items-center justify-between gap-3">
                     <label className="text-sm font-semibold">Product Images <span className="text-rose-600">*</span></label>
@@ -585,7 +598,7 @@ export default function ProductForm({ productId, onDone }) {
 
                 <div>
                   <label htmlFor="admin-name" className="text-sm font-semibold">Product Name <span className="text-rose-600">*</span></label>
-                  <input id="admin-name" required value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="e.g. iPhone 16 Pro Max 256GB" className={INPUT} />
+                  <input id="admin-name" required value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="Enter product name" className={INPUT} />
                   {errors.name && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.name}</p>}
                   {form.name.trim() && <p className="mt-1 text-xs text-slate-500">Slug: {uniqueSlug(form.name, items, productId)}</p>}
                 </div>
@@ -595,16 +608,14 @@ export default function ProductForm({ productId, onDone }) {
                     <label htmlFor="admin-category" className="text-sm font-semibold">Category <span className="text-rose-600">*</span></label>
                     <select id="admin-category" required value={form.category} onChange={(event) => updateField("category", event.target.value)} className={INPUT}>
                       <option value="">Select category...</option>
-                      {CATEGORIES.map((category) => <option key={category.slug} value={category.slug}>{category.title}</option>)}
+                      {categories.map((category) => <option key={category.slug} value={category.slug}>{category.title}</option>)}
                     </select>
+                    {!categories.length && <p className="mt-1 text-xs text-slate-500">Data not available yet.</p>}
                     {errors.category && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.category}</p>}
                   </div>
                   <div>
                     <label htmlFor="admin-condition" className="text-sm font-semibold">Condition <span className="text-rose-600">*</span></label>
-                    <select id="admin-condition" required value={form.condition} onChange={(event) => updateField("condition", event.target.value)} className={INPUT}>
-                      <option value="">Select condition...</option>
-                      {CONDITIONS.map((condition) => <option key={condition} value={condition}>{condition}</option>)}
-                    </select>
+                    <input id="admin-condition" required value={form.condition} onChange={(event) => updateField("condition", event.target.value)} placeholder="Enter condition" className={INPUT} />
                     {errors.condition && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.condition}</p>}
                   </div>
                 </div>
@@ -657,8 +668,8 @@ export default function ProductForm({ productId, onDone }) {
                   <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 sm:grid-cols-[112px_minmax(0,1fr)]">
                     <ProductPhoto src={selectedPhoto} alt={form.name ? `${form.name} preview` : "Product photo preview"} className="aspect-square rounded-md border border-slate-100" />
                     <div className="min-w-0 py-1">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{CATEGORIES.find((item) => item.slug === form.category)?.title || "CATEGORY"}</p>
-                      <p className="mt-1 break-words text-sm font-bold text-slate-900">{form.name || "Product name"}</p>
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{categories.find((item) => item.slug === form.category)?.title || "CATEGORY"}</p>
+                      <p className="mt-1 break-words text-sm font-bold text-slate-900">{form.name || "Data not available yet."}</p>
                       <p className="mt-1 text-sm font-bold tabular-nums">{form.price.trim() ? formatNaira(Number(form.price)) : "—"}</p>
                       {form.specs.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -683,19 +694,19 @@ export default function ProductForm({ productId, onDone }) {
 
               <section className={CARD}>
                 <div className="flex items-center justify-between gap-3">
-                  <label htmlFor="admin-live-toggle" className="text-sm font-semibold">Live on Storefront</label>
-                  <button id="admin-live-toggle" type="button" role="switch" aria-checked={form.isPublished} onClick={() => updateField("isPublished", !form.isPublished)} className={`relative h-7 w-12 rounded-full transition ${form.isPublished ? "bg-emerald-500" : "bg-slate-300"}`}>
-                    <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition ${form.isPublished ? "left-6" : "left-1"}`} />
+                  <label htmlFor="admin-active-toggle" className="text-sm font-semibold">Active on Storefront</label>
+                  <button id="admin-active-toggle" type="button" role="switch" aria-checked={form.isActive} onClick={() => updateField("isActive", !form.isActive)} className={`relative h-7 w-12 rounded-full transition ${form.isActive ? "bg-emerald-500" : "bg-slate-300"}`}>
+                    <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition ${form.isActive ? "left-6" : "left-1"}`} />
                   </button>
                 </div>
-                <button type="button" disabled={!publishReady || !form.isPublished || priceError || busy || uploading} onClick={() => submitProduct("live")} className="mt-4 min-h-11 w-full rounded-lg bg-[#1456F0] px-4 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
-                  {busy ? "Saving…" : "Publish Product"}
+                <button type="button" disabled={!publishReady || !form.isActive || priceError || busy || uploading} onClick={() => submitProduct(true)} className="mt-4 min-h-11 w-full rounded-lg bg-[#1456F0] px-4 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
+                  {busy ? "Saving…" : "Activate Product"}
                 </button>
                 <p className="mt-2 text-center text-xs text-slate-500">
-                  {!publishReady ? "Fill all required (*) fields to publish" : !form.isPublished ? "Turn on Live on Storefront to publish" : priceError ? "Enter a valid price to publish" : "Ready to publish"}
+                  {!publishReady ? "Fill all required (*) fields to activate" : !form.isActive ? "Turn on Active on Storefront to activate" : priceError ? "Enter a valid price to activate" : "Ready to activate"}
                 </p>
-                <button type="button" disabled={busy || uploading} onClick={() => submitProduct("draft")} className="mt-3 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60">
-                  {busy ? "Saving…" : "Save as Draft"}
+                <button type="button" disabled={busy || uploading} onClick={() => submitProduct(false)} className="mt-3 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60">
+                  {busy ? "Saving…" : "Save as Inactive"}
                 </button>
               </section>
             </aside>
@@ -714,7 +725,7 @@ export default function ProductForm({ productId, onDone }) {
               </div>
             </div>
             {visibleItems.length === 0 ? (
-              <p className="mt-5 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">No catalog items match the current search.</p>
+              <p className="mt-5 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">No data available yet.</p>
             ) : (
               <>
                 <div className="mt-4 hidden overflow-x-auto lg:block">
@@ -728,21 +739,18 @@ export default function ProductForm({ productId, onDone }) {
                           <td className="py-3 pr-3">
                             <div className="flex min-w-0 items-center gap-3">
                               <ProductPhoto src={product.images?.[0] || product.image || product.imageUrl} alt="" className="h-10 w-10 rounded-md border border-slate-200" />
-                              <span className="block truncate font-semibold">{product.name || "Untitled product"}</span>
+                              <span className="block truncate font-semibold">{product.name || "Data not available yet."}</span>
                             </div>
                           </td>
-                          <td className="px-3 py-3 text-slate-600">{CATEGORIES.find((item) => item.slug === product.category)?.title || product.category || "—"}</td>
+                          <td className="px-3 py-3 text-slate-600">{categories.find((item) => item.slug === product.category)?.title || product.category || "—"}</td>
                           <td className="px-3 py-3 text-slate-600">{product.condition || "—"}</td>
                           <td className="px-3 py-3 font-semibold tabular-nums">{formatNaira(product.price)}</td>
                           <td className="px-3 py-3 text-slate-600">{Math.min(4, product.images?.length || (product.image ? 1 : 0))} / 4</td>
-                          <td className="px-3 py-3"><ProductStatus status={product.status} /></td>
+                          <td className="px-3 py-3"><ProductStatus isActive={product.isActive} /></td>
                           <td className="px-3 py-3">
                             <div className="flex justify-end gap-1">
                               <button type="button" onClick={() => navigate(`/admin/products/${encodeURIComponent(product.id)}/edit`)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">Edit</button>
-                              <button type="button" disabled={product.status !== "live" && !canPublishProduct(product)} title={product.status !== "live" && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before publishing." : undefined} onClick={() => toggleProduct(product)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.status === "live" ? "Unpublish" : "Publish"}</button>
-                              {deleteId === product.id
-                                ? <button type="button" onClick={() => removeProduct(product.id)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-rose-700">Confirm</button>
-                                : <button type="button" onClick={() => setDeleteId(product.id)} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"><FiTrash2 aria-hidden />Delete</button>}
+                              <button type="button" disabled={!product.isActive && !canPublishProduct(product)} title={!product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before activating." : undefined} onClick={() => toggleProduct(product)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
                             </div>
                           </td>
                         </tr>
@@ -755,14 +763,11 @@ export default function ProductForm({ productId, onDone }) {
                     <article key={product.id} className="flex min-w-0 gap-3 py-3">
                       <ProductPhoto src={product.images?.[0] || product.image || product.imageUrl} alt="" className="h-14 w-14 shrink-0 rounded-md border border-slate-200" />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2"><p className="break-words text-sm font-semibold">{product.name || "Untitled product"}</p><ProductStatus status={product.status} /></div>
-                        <p className="mt-1 truncate text-xs text-slate-500">{CATEGORIES.find((item) => item.slug === product.category)?.title || product.category || "—"} · {product.condition || "—"} · {formatNaira(product.price)}</p>
+                        <div className="flex items-start justify-between gap-2"><p className="break-words text-sm font-semibold">{product.name || "Data not available yet."}</p><ProductStatus isActive={product.isActive} /></div>
+                        <p className="mt-1 truncate text-xs text-slate-500">{categories.find((item) => item.slug === product.category)?.title || product.category || "—"} · {product.condition || "—"} · {formatNaira(product.price)}</p>
                         <div className="mt-2 flex flex-wrap gap-3">
                           <button type="button" onClick={() => navigate(`/admin/products/${encodeURIComponent(product.id)}/edit`)} className="text-xs font-semibold text-blue-700">Edit</button>
-                          <button type="button" disabled={product.status !== "live" && !canPublishProduct(product)} title={product.status !== "live" && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before publishing." : undefined} onClick={() => toggleProduct(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.status === "live" ? "Unpublish" : "Publish"}</button>
-                          {deleteId === product.id
-                            ? <button type="button" onClick={() => removeProduct(product.id)} className="text-xs font-semibold text-rose-700">Confirm delete</button>
-                            : <button type="button" onClick={() => setDeleteId(product.id)} className="text-xs font-semibold text-rose-600">Delete</button>}
+                          <button type="button" disabled={!product.isActive && !canPublishProduct(product)} title={!product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before activating." : undefined} onClick={() => toggleProduct(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
                         </div>
                       </div>
                     </article>
@@ -785,7 +790,7 @@ export default function ProductForm({ productId, onDone }) {
           >
             <FiUpload aria-hidden className="text-xl text-slate-500" />
             <p className="mt-2 text-sm font-semibold">Drop a .csv file or browse</p>
-            <p className="mt-1 text-xs text-slate-500">Use the downloaded template. Separate multiple image paths with |.</p>
+            <p className="mt-1 text-xs text-slate-500">Use the downloaded template. Leave Images blank and add photos in the product editor after importing.</p>
             <input ref={csvRef} type="file" accept=".csv,text/csv" className="sr-only" aria-label="Choose CSV file" onChange={(event) => { handleCsvFile(event.target.files?.[0]); event.target.value = "" }} />
             <button type="button" onClick={() => csvRef.current?.click()} className="mt-3 min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Browse CSV</button>
           </div>

@@ -1,16 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { PRODUCTS, formatNaira, getCategory, normalizeCategory } from "../data/catalog.js"
+import { formatNaira } from "../data/catalog.js"
 import { Link } from "./common/StorefrontLink.jsx"
 import { ProductArtwork } from "./products/ProductArtwork.jsx"
+import { useCatalogStore } from "../store/useCatalogStore.js"
 
 const ANIMATION_DURATION = 5000
-
-const SHELVES = [
-  { id: "flagship", label: "Flagship", categories: ["phones", "laptops", "gaming-consoles", "audio"] },
-  { id: "games", label: "Games", categories: ["gaming-consoles", "games"] },
-  { id: "creator", label: "Creator", categories: ["cameras", "audio", "laptops"] },
-  { id: "daily", label: "Daily", categories: ["wearables", "accessories", "audio"] },
-]
 
 const INITIAL_PHASE = {
   showSettledUI: false,
@@ -28,27 +22,6 @@ function range(progress, start, end) {
 function smoothstep(value) {
   const progress = clamp(value)
   return progress * progress * (3 - 2 * progress)
-}
-
-function getShelfProducts(categories) {
-  const groups = categories.map((category) => PRODUCTS.filter((product) => (
-    normalizeCategory(product.category) === normalizeCategory(category)
-  )))
-  const products = []
-  const seenSlugs = new Set()
-  const groupLength = Math.max(0, ...groups.map((group) => group.length))
-
-  for (let index = 0; index < groupLength && products.length < 4; index += 1) {
-    groups.forEach((group) => {
-      const product = group[index]
-      if (product?.slug && !seenSlugs.has(product.slug) && products.length < 4) {
-        seenSlugs.add(product.slug)
-        products.push(product)
-      }
-    })
-  }
-
-  return products
 }
 
 function StorefrontScene({ svgRef, isDesktop }) {
@@ -180,16 +153,7 @@ function StorefrontScene({ svgRef, isDesktop }) {
   )
 }
 
-function ShowcasePanel({
-  activeShelf,
-  isInteractive,
-  panelRef,
-  productsByShelf,
-  setActiveShelf,
-}) {
-  const shelf = SHELVES.find((item) => item.id === activeShelf) || SHELVES[0]
-  const products = productsByShelf[shelf.id] || []
-
+function ShowcasePanel({ categories, isInteractive, panelRef, products }) {
   return (
     <div
       ref={panelRef}
@@ -202,51 +166,33 @@ function ShowcasePanel({
     >
       <div className="flex items-center justify-between gap-3">
         <p className="whitespace-nowrap text-[9px] font-semibold uppercase tracking-[0.16em] text-[#F5C518]">
-          Curated shelf · {shelf.label}
+          Storefront products
         </p>
         <Link to="/shop" className="whitespace-nowrap text-[10px] font-semibold text-[#F5C518] hover:text-[#FFD33D]">
           Shop all →
         </Link>
       </div>
 
-      <div className="my-2.5 grid grid-cols-4 gap-1" role="group" aria-label="Choose a product shelf">
-        {SHELVES.map((item) => {
-          const isActive = item.id === shelf.id
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={isActive}
-              disabled={!isInteractive}
-              onClick={() => setActiveShelf(item.id)}
-              className={`whitespace-nowrap rounded-none border px-2 py-1 text-center text-[10px] font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5C518] ${
-                isActive
-                  ? "border-[#F5C518] bg-[#F5C518] text-[#0B1526]"
-                  : "border-white/15 text-slate-300 hover:border-white/40 hover:text-white"
-              }`}
-            >
-              {item.label}
-            </button>
-          )
-        })}
-      </div>
-
       {products.length > 0 ? (
         <div className="grid grid-cols-2 gap-2">
           {products.map((product) => {
-            const categoryTitle = getCategory(product.category)?.title || product.category || ""
+            const categorySlug = typeof product.category === "object" ? product.category?.slug : product.category
+            const categoryTitle = product.categoryTitle
+              || categories.find((category) => category.slug === categorySlug)?.title
+              || categorySlug
+              || ""
             const metadata = [product.brand, categoryTitle].filter(Boolean).join(" · ")
             const price = product.price === null
               || product.price === undefined
               || !Number.isFinite(Number(product.price))
               || Number(product.price) <= 0
-              ? "Ask on WhatsApp"
+              ? "Price unavailable"
               : formatNaira(product.price)
 
             return (
               <Link
                 key={product.slug}
-                to={`/product/${product.slug}`}
+                to={`/product/${product.id}`}
                 aria-label={`${product.name}, ${price}`}
                 className="group flex min-w-0 items-center gap-2.5 rounded-xl overflow-hidden border border-white/10 bg-[#101D33]/90 p-1.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F5C518] hover:bg-[#13233D] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5C518]"
               >
@@ -269,18 +215,18 @@ function ShowcasePanel({
           })}
         </div>
       ) : (
-        <p className="py-3 text-xs text-slate-300">No products in this collection yet.</p>
+        <p className="py-3 text-xs text-slate-300">No products available yet.</p>
       )}
     </div>
   )
 }
 
 export default function Hero() {
+  const { products, categories } = useCatalogStore()
   const [isDesktop, setIsDesktop] = useState(() => (
     typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches
   ))
   const [phase, setPhase] = useState(INITIAL_PHASE)
-  const [activeShelf, setActiveShelf] = useState("flagship")
   const isDesktopRef = useRef(isDesktop)
   const phaseRef = useRef(INITIAL_PHASE)
   const progressRef = useRef(0)
@@ -293,9 +239,7 @@ export default function Hero() {
 
   isDesktopRef.current = isDesktop
 
-  const productsByShelf = useMemo(() => Object.fromEntries(
-    SHELVES.map((shelf) => [shelf.id, getShelfProducts(shelf.categories)]),
-  ), [])
+  const showcaseProducts = useMemo(() => products.slice(0, 4), [products])
 
   useEffect(() => {
     const query = window.matchMedia("(min-width: 1024px)")
@@ -511,7 +455,7 @@ export default function Hero() {
               You’re in.<br /><span className="text-[#F5C518]">Find a little wow.</span>
             </h2>
             <p className="mt-4 text-sm text-slate-200/90 sm:text-base">
-              Phones, games, cameras, and good ideas.<br />Take a look around.
+              Catalog data is not available yet.<br />Product listings will appear here when connected.
             </p>
             <Link
               to="/shop"
@@ -524,11 +468,10 @@ export default function Hero() {
           {isDesktop && (
             <div className="hidden lg:flex lg:flex-1 lg:min-w-0 lg:justify-end">
               <ShowcasePanel
-                activeShelf={activeShelf}
                 isInteractive={phase.showDesktopPanel}
                 panelRef={panelRef}
-                productsByShelf={productsByShelf}
-                setActiveShelf={setActiveShelf}
+                products={showcaseProducts}
+                categories={categories}
               />
             </div>
           )}

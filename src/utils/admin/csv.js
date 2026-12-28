@@ -6,7 +6,7 @@ export const CSV_HEADERS = [
   "specifications",
   "description",
   "images",
-  "status",
+  "isActive",
 ]
 
 function escapeCsvCell(value) {
@@ -19,19 +19,7 @@ export function stringifyCsv(rows) {
 }
 
 export function createCsvTemplate() {
-  return stringifyCsv([
-    CSV_HEADERS,
-    [
-      "iPhone 16 Pro Max 256GB",
-      "phones",
-      "Brand New",
-      "1899000",
-      "Storage: 256GB; Color: Natural Titanium",
-      "Factory unlocked, clean battery health, original box included.",
-      "/mock/assets/Phones/iphones/iPhone%2016%20Pro%20Max%20256GB.jpeg",
-      "live",
-    ],
-  ])
+  return stringifyCsv([CSV_HEADERS])
 }
 
 export function parseCsv(source) {

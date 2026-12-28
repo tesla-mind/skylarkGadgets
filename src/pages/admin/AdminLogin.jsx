@@ -210,7 +210,7 @@ export default function AdminLogin({ onSuccess }) {
     setError("");
     setBusy(true);
     try {
-      await adminLogin(password);
+      await adminLogin(email, password);
       onSuccess();
     } catch (err) {
       setError(err.message || "Sign in failed.");

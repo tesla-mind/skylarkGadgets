@@ -22,7 +22,7 @@ export default function CartPage() {
     : formatNaira(subtotal)
   const orderUrl = useMemo(() => buildWhatsAppOrderUrl({ items, customer }), [items, customer])
 
-  if (!items.length) return <main className="min-h-[65vh] bg-[#F8FAFC] px-3 py-20 sm:px-6"><div className="mx-auto max-w-xl rounded-none border border-slate-200 bg-white px-6 py-14 text-center"><div className="text-4xl" aria-hidden>🛍</div><h1 className="mt-4 text-3xl font-semibold tracking-[-0.02em]">Your bag is taking a breather.</h1><p className="mt-3 text-sm leading-relaxed text-slate-500">Find something you love and it’ll be waiting here.</p><Link to="/shop" className="mt-6 inline-flex rounded-none bg-[#2563EB] px-5 py-3 text-sm font-medium text-white">Browse the good stuff</Link></div></main>
+  if (!items.length) return <main className="min-h-[65vh] bg-[#F8FAFC] px-3 py-20 sm:px-6"><div className="mx-auto max-w-xl rounded-none border border-slate-200 bg-white px-6 py-14 text-center"><h1 className="text-3xl font-semibold tracking-[-0.02em]">No products available yet.</h1><p className="mt-3 text-sm leading-relaxed text-slate-500">Your bag is empty while catalog data is unavailable.</p><Link to="/shop" className="mt-6 inline-flex rounded-none bg-[#2563EB] px-5 py-3 text-sm font-medium text-white">Browse products</Link></div></main>
 
   return <main className="min-h-[65vh] bg-[#F8FAFC]">
     <div className="mx-auto max-w-[1280px] px-3 py-12 sm:px-6 lg:px-8"><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2563EB]">READY WHEN YOU ARE</p><div className="mt-2 flex flex-wrap items-end justify-between gap-4"><h1 className="text-4xl font-semibold leading-tight tracking-[-0.025em]">Your shopping bag</h1><button type="button" onClick={clearCart} className="text-sm font-medium text-slate-500 underline decoration-slate-300 underline-offset-4 hover:text-red-600">Clear bag</button></div>
@@ -30,12 +30,12 @@ export default function CartPage() {
         <section aria-label="Items in your bag" className="space-y-3 sm:space-y-4">
           {items.map(({ product, quantity }) => <article key={product.slug} className="rounded-none border border-slate-200 bg-white p-3 sm:p-4">
             <div className="flex items-start gap-3 sm:gap-4">
-              <Link to={`/product/${product.slug}`} aria-label={`View ${product.name}`} className="relative block aspect-square h-24 w-24 shrink-0 overflow-hidden rounded-none sm:h-28 sm:w-28">
+              <Link to={`/product/${product.id}`} aria-label={`View ${product.name}`} className="relative block aspect-square h-24 w-24 shrink-0 overflow-hidden rounded-none sm:h-28 sm:w-28">
                 <ProductArtwork product={product} imageClassName="block h-full w-full object-cover object-center" />
               </Link>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[10px] uppercase tracking-wide text-slate-500">{product.brand ? `${product.brand} · ` : ""}{getCategory(product.category)?.title || "Category pending"}</p>
-                <Link to={`/product/${product.slug}`} className="mt-1 line-clamp-2 break-words text-sm font-semibold leading-snug hover:text-[#2563EB] sm:text-base">{product.name}</Link>
+                <Link to={`/product/${product.id}`} className="mt-1 line-clamp-2 break-words text-sm font-semibold leading-snug hover:text-[#2563EB] sm:text-base">{product.name}</Link>
                 <p className={`mt-2 text-sm font-semibold ${product.price == null ? "" : "whitespace-nowrap tabular-nums"}`}>{formatNaira(product.price)}</p>
               </div>
             </div>

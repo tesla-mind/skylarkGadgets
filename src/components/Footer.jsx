@@ -1,13 +1,6 @@
 import { Link } from "./common/StorefrontLink.jsx"
 import { STORE_LOCATION } from "../data/catalog.js"
-import { siteContentMock } from "../data/mocks/siteContent.mock.js"
 import { buildWhatsAppInquiryUrl } from "../utils/storefront/whatsapp.js"
-
-const socialLinks = [
-  ["Instagram @skylarkplace", siteContentMock.socialLinks.instagram],
-  ["X @skylarkplace", siteContentMock.socialLinks.x],
-  ["TikTok @skylarkplace", siteContentMock.socialLinks.tiktok],
-]
 
 function FooterLink({ label, to }) {
   if (!to) return <span className="block text-sm leading-relaxed text-slate-400">{label}</span>
@@ -26,36 +19,16 @@ export default function Footer() {
          
         
         </div>
-        {/*  */}
-          {/* <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
-            {socialLinks.map(([label, href]) => (
-              <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="text-sm leading-relaxed text-slate-400 transition hover:text-white">{label}</a>
-            ))}
-          </div> */}
-            <div>
+          <div>
             <h1 className="text-sm font-semibold text-white mt-1">Social media </h1>
+            <p className="mt-1 text-sm text-slate-400">Data not available yet.</p>
+          </div>
+          <div>
+            <h1 className="text-sm font-semibold text-white mt-1">Call</h1>
             <ul className="mt-1 space-y-1">
-              {socialLinks.map(([label, href]) => (
-              <li key={label}>
-                <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="text-sm leading-relaxed text-slate-400 transition hover:text-white">{label}</a>
-                </li>
-              ))}
-
-              
+              <li><a href="tel:09030084125" className="text-sm leading-relaxed text-slate-400 transition hover:text-white">0903 008 4125</a></li>
             </ul>
           </div>
-        {/*  */}
-         <div>
-            <h1 className="text-sm font-semibold text-white mt-1">Call </h1>
-            <ul className="mt-1 space-y-1">
-              {siteContentMock.phones.map((phone) => (
-                <li key={phone}>
-                  <a href={`tel:${phone.replace(/\D/g, "")}`} className="text-sm leading-relaxed text-slate-400 transition hover:text-white">{phone}</a>
-                </li>
-              ))}
-            </ul>
-          </div>
-          {/*  */}
         <div><h2 className="text-sm font-semibold text-white">Explore</h2><ul className="mt-4 space-y-2">{[["Shop all", "/shop"], ["Phones", "/shop/phones"], ["Games", "/shop/games"], ["Gaming consoles", "/shop/gaming-consoles"]].map(([label, to]) => <li key={to}><FooterLink label={label} to={to} /></li>)}</ul></div>
        
         <div><h2 className="text-sm font-semibold text-white">Good to know</h2><ul className="mt-4 space-y-2"><li><FooterLink label="Instant WhatsApp ordering" to="whatsapp" /></li><li><FooterLink label="Nationwide delivery" /></li><li><FooterLink label="Genuine products" to="/genuine-products" /></li></ul></div>
