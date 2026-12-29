@@ -10,7 +10,7 @@ viewBox="0 0 875.7 238.12"
    <![CDATA[
     .fil1 {fill:#0057D9}
     .fil0 {fill:#FE8A01}
-    .fil3 {fill:black;fill-rule:nonzero}
+    .fil3 {fill:currentColor;fill-rule:nonzero}
     .fil2 {fill:#0057D9;fill-rule:nonzero}
    ]]>
   </style>

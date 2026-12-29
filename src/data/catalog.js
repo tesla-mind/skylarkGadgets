@@ -5,7 +5,6 @@ import { categorizeByName, normalizeCategory } from "../utils/storefront/categor
 export { categorizeByName, normalizeCategory }
 
 export const WHATSAPP_NUMBER = "2349030084125"
-export const FREE_DELIVERY_THRESHOLD = 250000
 export const STORE_LOCATION = "Lagos, Nigeria"
 
 const categoryRecords = [

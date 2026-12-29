@@ -39,7 +39,7 @@ export default function AdminApp() {
   }
 
   return (
-    <div className={`fixed inset-0 z-[9999] overflow-auto ${authed ? "bg-[#F4F6F9] text-[#0B1526]" : "bg-[#060B17] text-white"}`}>
+    <div className="fixed inset-0 z-[9999] overflow-auto bg-[var(--bg)] text-[var(--text)]">
       {authed ? (
         <Routes>
           <Route element={<AdminLayout onLogout={handleLogout} />}>

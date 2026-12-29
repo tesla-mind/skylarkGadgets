@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { adminLogin } from "../../utils/admin/api.js";
+import ThemeToggle from "../../components/common/ThemeToggle.jsx"
 
 
 function Icon({ name, size = 20, className = "" }) {
@@ -77,7 +78,7 @@ function Icon({ name, size = 20, className = "" }) {
 
 function Brand() {
   return (
-    <div className="relative z-[2] inline-flex w-fit items-center gap-3 text-[#102D4F]">
+    <div className="relative z-[2] inline-flex w-fit items-center gap-3 text-[var(--text)]">
      
       <span className="flex flex-col leading-[1.2]">
        <img src="/SkylarkLogo2.svg" alt="logo" className=" h-[60px] w-[210px] mr-[100px]" />
@@ -89,7 +90,7 @@ function Brand() {
 function GadgetIllustration() {
   return (
     <div
-      className="absolute inset-x-0 bottom-[1%] mx-auto h-[min(52vh,455px)] w-[min(100%,760px)] text-[#174A7E] md:h-[min(48vh,390px)] xl:h-[min(52vh,455px)]"
+      className="absolute inset-x-0 bottom-[1%] mx-auto h-[min(52vh,455px)] w-[min(100%,760px)] text-[var(--blue)] md:h-[min(48vh,390px)] xl:h-[min(52vh,455px)]"
       aria-hidden="true"
     >
       <svg className="block h-full w-full overflow-visible" viewBox="0 0 760 430" role="presentation">
@@ -185,13 +186,13 @@ function GadgetIllustration() {
           <circle cx="80" cy="41" r="2" fill="#5B7FA3" />
         </g>
       </svg>
-      <span className="absolute right-[11%] top-[29%] grid h-[54px] w-[54px] place-items-center rounded-full border border-white/[0.92] bg-white/[0.72] text-[#174A7E] shadow-[0_10px_24px_rgba(16,45,79,0.12)] backdrop-blur-[8px]">
+      <span className="absolute right-[11%] top-[29%] grid h-[54px] w-[54px] place-items-center rounded-full border border-white/[0.92] bg-[var(--surface)] text-[var(--blue)] shadow-[0_10px_24px_rgba(16,45,79,0.12)] backdrop-blur-[8px]">
         <Icon name="cart" size={23} />
       </span>
-      <span className="absolute right-[31%] top-[42%] grid h-[60px] w-[60px] place-items-center rounded-full border border-white/[0.92] bg-white/[0.72] text-[#174A7E] shadow-[0_10px_24px_rgba(16,45,79,0.12)] backdrop-blur-[8px]">
+      <span className="absolute right-[31%] top-[42%] grid h-[60px] w-[60px] place-items-center rounded-full border border-white/[0.92] bg-[var(--surface)] text-[var(--blue)] shadow-[0_10px_24px_rgba(16,45,79,0.12)] backdrop-blur-[8px]">
         <Icon name="chart" size={23} />
       </span>
-      <span className="absolute right-[5%] top-[51%] grid h-[50px] w-[50px] place-items-center rounded-full border border-white/[0.92] bg-white/[0.72] text-[#174A7E] shadow-[0_10px_24px_rgba(16,45,79,0.12)] backdrop-blur-[8px]">
+      <span className="absolute right-[5%] top-[51%] grid h-[50px] w-[50px] place-items-center rounded-full border border-white/[0.92] bg-[var(--surface)] text-[var(--blue)] shadow-[0_10px_24px_rgba(16,45,79,0.12)] backdrop-blur-[8px]">
         <Icon name="settings" size={22} />
       </span>
     </div>
@@ -220,19 +221,20 @@ export default function AdminLogin({ onSuccess }) {
   }
 
   return (
-    <main className="isolate flex min-h-dvh w-full flex-col overflow-x-hidden bg-[radial-gradient(ellipse_at_90%_0%,rgb(0, 102, 204),transparent_38%),linear-gradient(160deg,#F3F7FB,#DCE8F3)] font-admin text-[#102D4F] antialiased md:grid md:h-dvh md:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)] md:overflow-hidden md:bg-[#F3F7FB]">
+    <main className="admin-login isolate flex min-h-dvh w-full flex-col overflow-x-hidden bg-[radial-gradient(ellipse_at_90%_0%,rgb(0, 102, 204),transparent_38%),linear-gradient(160deg,#F3F7FB,#DCE8F3)] font-admin text-[var(--text)] antialiased md:grid md:h-dvh md:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)] md:overflow-hidden md:bg-[var(--surface-2)]">
+      <ThemeToggle className="absolute right-4 top-4 z-20 rounded-full border border-[var(--line)] bg-[var(--surface)] shadow-sm" />
       <section
         className="relative isolate z-0 hidden h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[radial-gradient(ellipse_at_92%_9%,rgba(91,127,163,0.28),transparent_38%),radial-gradient(ellipse_at_16%_83%,rgba(220,232,243,0.75),transparent_45%),linear-gradient(140deg,#FFFFFF_0%,#F3F7FB_52%,#DCE8F3_100%)] p-[clamp(32px,5vw,72px)] before:pointer-events-none before:absolute before:-right-[24%] before:-top-[30%] before:z-[-1] before:h-[78%] before:w-[78%] before:rounded-full before:border before:border-[rgba(40,96,144,0.13)] before:shadow-[0_0_0_34px_rgba(40,96,144,0.035),0_0_0_78px_rgba(40,96,144,0.025)] before:content-[''] after:pointer-events-none after:absolute after:-bottom-[34%] after:-left-[16%] after:-right-[12%] after:h-[49%] after:rotate-[-8deg] after:rounded-[50%_50%_0_0] after:bg-[linear-gradient(145deg,rgba(91,127,163,0.2),rgba(16,45,79,0.08))] after:content-[''] md:flex md:p-[34px] lg:p-[clamp(32px,5vw,72px)]"
         aria-label="Skylark's Place"
       >
         <Brand />
         <div className="relative z-10 mt-[clamp(58px,11vh,112px)] max-w-[520px] md:mt-[1vh] xl:mt-[11px]">
-          <h2 className=" text-[clamp(40px,4.2vw,62px)] font-semibold leading-[1.04] tracking-[-0.055em] text-[#012448] md:text-[clamp(38px,4.6vw,50px)] xl:text-[clamp(40px,4.2vw,62px)]">
+          <h2 className=" text-[clamp(40px,4.2vw,62px)] font-semibold leading-[1.04] tracking-[-0.055em] text-[var(--text)] md:text-[clamp(38px,4.6vw,50px)] xl:text-[clamp(40px,4.2vw,62px)]">
             Manage Your Store
             <br />
             with <span>Ease</span>
           </h2>
-          <p className="mt-5 max-w-[390px] text-[clamp(15px,1.35vw,18px)] font-normal leading-[1.65] text-[#5B7FA3] md:mt-3 md:text-[15px] xl:mt-5 xl:text-[clamp(15px,1.35vw,18px)]">
+          <p className="mt-5 max-w-[390px] text-[clamp(15px,1.35vw,18px)] font-normal leading-[1.65] text-[var(--muted)] md:mt-3 md:text-[15px] xl:mt-5 xl:text-[clamp(15px,1.35vw,18px)]">
             Upload products, manage orders, and grow your business.
           </p>
         </div>
@@ -243,26 +245,26 @@ export default function AdminLogin({ onSuccess }) {
         className="relative flex min-h-dvh w-full flex-1 flex-col items-center justify-center bg-transparent px-4 py-4 sm:px-6 sm:py-8 md:h-full md:min-h-0 md:flex-none md:px-[clamp(28px,4vw,64px)] md:py-[clamp(28px,4vw,64px)] md:bg-[radial-gradient(ellipse_at_90%_5%,rgba(220,232,243,0.45),transparent_34%),linear-gradient(155deg,#FFFFFF_0%,#F3F7FB_100%)] lg:p-[clamp(28px,4vw,64px)]"
         aria-label="Administrator sign in"
       >
-        <form onSubmit={handleSubmit} className="w-full max-w-[420px] rounded-[25px] border border-[#000000] bg-[rgba(255,255,255,0.96)] px-6 py-5 sm:px-8 sm:py-8 md:max-w-[400px] md:rounded-[28px] md:px-[clamp(28px,3.2vw,44px)] md:py-[clamp(34px,3.6vw,48px)]">
+        <form onSubmit={handleSubmit} className="w-full max-w-[420px] rounded-[25px] border border-[var(--line)] bg-[var(--surface)] px-6 py-5 sm:px-8 sm:py-8 md:max-w-[400px] md:rounded-[28px] md:px-[clamp(28px,3.2vw,44px)] md:py-[clamp(34px,3.6vw,48px)]">
           <header className="mb-5 text-center sm:mb-8">
-            <div className="mx-auto mb-2 grid h-14 w-14 place-items-center rounded-[20px] border border-[#DCE8F3]  sm:mb-4 sm:h-[72px] sm:w-[72px] md:mb-[15px] md:h-[78px] md:w-[78px] md:rounded-3xl">
+            <div className="mx-auto mb-2 grid h-14 w-14 place-items-center rounded-[20px] border border-[var(--line)]  sm:mb-4 sm:h-[72px] sm:w-[72px] md:mb-[15px] md:h-[78px] md:w-[78px] md:rounded-3xl">
              <img src="/skylarkLogo.svg" alt="logo" className="h-[30px] w-[120px] lg:h-[61px] lg:w-[160px]" />
             </div>
-            <h1 className="m-0 text-[28px] font-semibold leading-[1.18] tracking-[-0.045em] text-[#102D4F] sm:text-[30px] md:text-[clamp(27px,2.4vw,32px)]">
+            <h1 className="m-0 text-[28px] font-semibold leading-[1.18] tracking-[-0.045em] text-[var(--text)] sm:text-[30px] md:text-[clamp(27px,2.4vw,32px)]">
               Admin <span>Sign In</span>
             </h1>
-            <p className="mt-2 text-[13px] font-normal leading-[1.5] text-[#5B7FA3] md:mt-2 md:text-sm">
+            <p className="mt-2 text-[13px] font-normal leading-[1.5] text-[var(--muted)] md:mt-2 md:text-sm">
               Enter your admin credentials to continue
             </p>
           </header>
 
           <div>
-            <label htmlFor="admin-email" className="flex min-h-[22px] items-center gap-2 text-sm font-semibold text-[#102D4F]">
+            <label htmlFor="admin-email" className="flex min-h-[22px] items-center gap-2 text-sm font-semibold text-[var(--text)]">
               <Icon name="mail" size={18} />
               Email
             </label>
             <div className="relative mt-[7px]">
-              <Icon name="mail" size={19} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#5B7FA3]" />
+              <Icon name="mail" size={19} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
               <input
                 id="admin-email"
                 type="email"
@@ -271,18 +273,18 @@ export default function AdminLogin({ onSuccess }) {
                 autoComplete="username"
                 required
                 placeholder="you@example.com"
-                className="block h-[54px] w-full rounded-full border border-[#DCE8F3] bg-[linear-gradient(110deg,#FFFFFF,#F3F7FB)] py-0 pl-[47px] pr-[47px] font-[inherit] text-sm text-[#102D4F] outline-none placeholder:text-[#5B7FA3] focus:border-[#174A7E] focus:bg-white focus:shadow-[0_0_0_4px_rgba(40,96,144,0.13)]"
+                className="block h-[54px] w-full rounded-full border border-[var(--line)] bg-[var(--surface-input)] py-0 pl-[47px] pr-[47px] font-[inherit] text-sm text-[var(--text)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--focus)] focus:bg-[var(--surface)] focus:shadow-[0_0_0_4px_rgba(40,96,144,0.13)]"
               />
             </div>
           </div>
 
           <div className="mt-4">
-            <label htmlFor="admin-password" className="flex min-h-[22px] items-center gap-2 text-sm font-semibold text-[#102D4F]">
+            <label htmlFor="admin-password" className="flex min-h-[22px] items-center gap-2 text-sm font-semibold text-[var(--text)]">
               <Icon name="lock" size={18} />
               Password
             </label>
             <div className="relative mt-[7px]">
-              <Icon name="lock" size={19} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#5B7FA3]" />
+              <Icon name="lock" size={19} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
               <input
                 id="admin-password"
                 type={show ? "text" : "password"}
@@ -292,11 +294,11 @@ export default function AdminLogin({ onSuccess }) {
                 autoFocus
                 required
                 placeholder="Enter your password"
-                className="block h-[54px] w-full rounded-full border border-[#DCE8F3] bg-[linear-gradient(110deg,#FFFFFF,#F3F7FB)] py-0 pl-[47px] pr-[47px] font-[inherit] text-sm text-[#102D4F] outline-none placeholder:text-[#5B7FA3] focus:border-[#174A7E] focus:bg-white focus:shadow-[0_0_0_4px_rgba(40,96,144,0.13)]"
+                className="block h-[54px] w-full rounded-full border border-[var(--line)] bg-[var(--surface-input)] py-0 pl-[47px] pr-[47px] font-[inherit] text-sm text-[var(--text)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--focus)] focus:bg-[var(--surface)] focus:shadow-[0_0_0_4px_rgba(40,96,144,0.13)]"
               />
               <button
                 type="button"
-                className="absolute right-2 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-transparent text-[#5B7FA3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174A7E]/40 focus-visible:ring-offset-2 cursor-pointer"
+                className="absolute right-2 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-transparent text-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2 cursor-pointer"
                 onClick={() => setShow((visible) => !visible)}
                 aria-label={show ? "Hide password" : "Reveal password"}
                 aria-pressed={show}
@@ -307,7 +309,7 @@ export default function AdminLogin({ onSuccess }) {
           </div>
 
           {error && (
-            <p role="alert" className="mt-1 rounded-xl border border-[#DCE8F3] bg-[#F3F7FB] px-[13px] py-[10px] text-[13px] font-medium leading-[1.45] text-[#174A7E]">
+            <p role="alert" className="mt-1 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-[13px] py-[10px] text-[13px] font-medium leading-[1.45] text-[var(--blue)]">
               {error}
             </p>
           )}
@@ -315,16 +317,16 @@ export default function AdminLogin({ onSuccess }) {
           <button
             type="submit"
             disabled={busy || !password || !email}
-            className="mt-4 flex min-h-[56px] w-full items-center justify-center rounded-full border-0 bg-[#174A7E] text-[15px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#286090] focus-visible:ring-offset-2"
+            className="mt-4 flex min-h-[56px] w-full items-center justify-center rounded-full border-0 bg-[var(--blue)] text-[15px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2"
           >
             {busy ? "Signing in…" : "Sign In"}
           </button>
 
-          <div className="mt-4 flex items-center gap-3 text-center text-xs font-medium leading-[1.4] text-[#5B7FA3] before:h-px before:flex-1 before:bg-[#DCE8F3] before:content-[''] after:h-px after:flex-1 after:bg-[#DCE8F3] after:content-['']">
+          <div className="mt-4 flex items-center gap-3 text-center text-xs font-medium leading-[1.4] text-[var(--muted)] before:h-px before:flex-1 before:bg-[var(--line)] before:content-[''] after:h-px after:flex-1 after:bg-[var(--line)] after:content-['']">
             <span className="whitespace-nowrap">Secure access for administrators</span>
           </div>
 
-          <footer className="mt-3 flex items-center justify-center gap-[9px] text-xs font-medium text-[#5B7FA3]">
+          <footer className="mt-3 flex items-center justify-center gap-[9px] text-xs font-medium text-[var(--muted)]">
             <Icon name="shield" size={20} />
             <span>Skylark's Place © {new Date().getFullYear()}</span>
           </footer>

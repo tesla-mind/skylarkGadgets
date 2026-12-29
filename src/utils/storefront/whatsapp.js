@@ -1,4 +1,4 @@
-import { FREE_DELIVERY_THRESHOLD, formatNaira, WHATSAPP_NUMBER } from "../../data/catalog.js"
+import { formatNaira, WHATSAPP_NUMBER } from "../../data/catalog.js"
 
 function buildMessage(lines, subtotal, customer = {}) {
   const hasUnpricedItems = lines.some((line) => line.price == null)
@@ -9,10 +9,6 @@ function buildMessage(lines, subtotal, customer = {}) {
       ? subtotal > 0 ? `Subtotal for priced items: ${formatNaira(subtotal)}` : "Subtotal: To be confirmed"
       : `Subtotal: ${formatNaira(subtotal)}`,
   ]
-
-  if (!hasUnpricedItems && subtotal >= FREE_DELIVERY_THRESHOLD) {
-    messageLines.push("Free delivery on this order.")
-  }
 
   const details = [
     ["Name", customer.name],

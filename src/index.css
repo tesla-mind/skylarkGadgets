@@ -6,50 +6,53 @@
   border:1px solid red;
 } */
 
-@font-face {
-  font-family: "Outfit Regular";
-  src: url("https://ng.oraimo.com/font/Outfit-Regular.ttf") format("truetype");
-  font-display: swap;
-}
-@font-face {
-  font-family: "Outfit Medium";
-  src: url("https://ng.oraimo.com/font/Outfit-Medium.ttf") format("truetype");
-  font-display: swap;
-}
-@font-face {
-  font-family: "Outfit SemiBold";
-  src: url("https://ng.oraimo.com/font/Outfit-SemiBold.ttf") format("truetype");
-  font-display: swap;
-}
-@font-face {
-  font-family: "Outfit Bold";
-  src: url("https://ng.oraimo.com/font/Outfit-Bold.ttf") format("truetype");
-  font-display: swap;
-}
-
 :root {
+  color-scheme: light;
   --bg: #ffffff;
   --surface: #ffffff;
   --surface-2: #e8f1fa;
+  --surface-input: #ffffff;
   --text: #0f1b33;
   --muted: #5a6b88;
   --line: rgba(15, 27, 51, 0.12);
   --blue: #1456f0;
   --navy: #0b2559;
   --amber: #f5a01a;
+  --amber-text: #0b1526;
+  --brand-bg: #0b1526;
+  --brand-text: #ffffff;
+  --brand-muted: #cbd5e1;
+  --brand-bg-hover: #13233d;
+  --focus: #2563eb;
+  --success-bg: #ecfdf5;
+  --success-text: #047857;
+  --danger-bg: #fff1f2;
+  --danger-text: #be123c;
   --accent-pop: #1456f0;
   --accent-pop-text: #ffffff;
 }
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #070d19;
   --surface: #10192b;
   --surface-2: #16223a;
+  --surface-input: #10192b;
   --text: #eef3ff;
   --muted: #93a4c7;
   --line: rgba(255, 255, 255, 0.11);
   --blue: #3b76ff;
   --navy: #0b2559;
   --amber: #f5a01a;
+  --amber-text: #0b1526;
+  --brand-bg: #10192b;
+  --brand-text: #eef3ff;
+  --brand-muted: #93a4c7;
+  --brand-bg-hover: #16223a;
+  --focus: #78a1ff;
+  --success-bg: #123226;
+  --success-text: #86efac;
+  --danger-bg: #3a1c2a;
+  --danger-text: #fda4af;
   --accent-pop: #d9f94b;
   --accent-pop-text: #070d19;
 }
@@ -62,7 +65,28 @@ body {
   color: var(--text);
   font-family: "Outfit Regular", "Cairo Regular", "Helvetica Neue", Helvetica, Arial, sans-serif;
   overflow-x: hidden;
-  transition: background-color 0.35s ease, color 0.35s ease;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+@layer utilities {
+  .theme-page { background-color: var(--bg); }
+  .theme-surface { background-color: var(--surface); }
+  .theme-surface-alt { background-color: var(--surface-2); }
+  .theme-input { background-color: var(--surface-input); }
+  .theme-text { color: var(--text); }
+  .theme-muted { color: var(--muted); }
+  .theme-line { border-color: var(--line); }
+  .theme-primary { background-color: var(--blue); }
+  .theme-primary-text { color: var(--blue); }
+  .theme-brand { background-color: var(--brand-bg); color: var(--brand-text); }
+}
+
+:root[data-theme="dark"] .admin-login {
+  background: radial-gradient(ellipse at 90% 0%, rgba(59, 118, 255, 0.18), transparent 38%), var(--bg) !important;
+  color: var(--text);
+}
+:root[data-theme="dark"] .admin-login section {
+  background: var(--surface) !important;
 }
 
 ::-webkit-scrollbar { width: 8px; height: 6px; }

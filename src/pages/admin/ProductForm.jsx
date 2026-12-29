@@ -23,8 +23,8 @@ import { CATEGORIES, CONDITIONS, formatNaira } from "../../utils/admin/constants
 import { CSV_HEADERS, createCsvTemplate, parseCsv } from "../../utils/admin/csv.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
 
-const INPUT = "mt-1.5 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
-const CARD = "rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
+const INPUT = "mt-1.5 min-h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-sm text-[var(--text)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--focus)] focus:ring-1 focus:ring-[var(--focus)]"
+const CARD = "rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5"
 const PAGE_SIZE = 5
 
 function emptyForm() {
@@ -186,17 +186,17 @@ function makeLocalImage(file) {
 
 function ProductPhoto({ src, alt = "", className = "" }) {
   return (
-    <div className={`grid place-items-center overflow-hidden bg-slate-50 ${className}`}>
+    <div className={`grid place-items-center overflow-hidden bg-[var(--surface-2)] ${className}`}>
       {src
         ? <img src={src} alt={alt} className="h-full w-full object-contain" />
-        : <div className="grid h-full w-full place-items-center border border-dashed border-slate-300 text-slate-400"><FiImage aria-hidden className="text-xl" /></div>}
+        : <div className="grid h-full w-full place-items-center border border-dashed border-[var(--line)] text-[var(--muted)]"><FiImage aria-hidden className="text-xl" /></div>}
     </div>
   )
 }
 
 function ProductStatus({ status }) {
   const isDraft = status === "draft"
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${isDraft ? "bg-slate-100 text-slate-600" : "bg-emerald-50 text-emerald-700"}`}>{isDraft ? "Draft" : "Live"}</span>
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${isDraft ? "bg-[var(--surface-2)] text-[var(--muted)]" : "bg-[var(--success-bg)] text-[var(--success-text)]"}`}>{isDraft ? "Draft" : "Live"}</span>
 }
 
 function canPublishProduct(product) {
@@ -486,33 +486,33 @@ export default function ProductForm({ productId, onDone }) {
     }
   }
 
-  if (loading) return <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">Loading catalog…</p>
+  if (loading) return <p className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5 text-sm text-[var(--muted)]">Loading catalog…</p>
 
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1456F0]">Admin workspace</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--blue)]">Admin workspace</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{editing ? "Edit Product" : "Post Product"}</h1>
-          <p className="mt-1 text-sm text-slate-500">Add and manage products in your catalog.</p>
+          <p className="mt-1 text-sm text-[var(--muted)]">Add and manage products in your catalog.</p>
         </div>
-        <button type="button" onClick={saveCsvTemplate} className="hidden min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:inline-flex">
+        <button type="button" onClick={saveCsvTemplate} className="hidden min-h-10 items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] sm:inline-flex">
           <FiDownload aria-hidden /> Download Template
         </button>
       </header>
 
-      {pageError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{pageError}</p>}
-      {success && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">{success}</p>}
+      {pageError && <p role="alert" className="rounded-lg border border-[var(--danger-text)] bg-[var(--danger-bg)] px-4 py-3 text-sm font-medium text-[var(--danger-text)]">{pageError}</p>}
+      {success && <p role="status" className="rounded-lg border border-[var(--success-text)] bg-[var(--success-bg)] px-4 py-3 text-sm font-medium text-[var(--success-text)]">{success}</p>}
 
       <section aria-label="Catalog summary" className="grid grid-cols-3 gap-3">
         {[
-          ["Live Products", liveCount, FiBox, "text-[#1456F0]"],
+          ["Live Products", liveCount, FiBox, "text-[var(--blue)]"],
           ["Categories", categoryCount, FiTag, "text-violet-700"],
-          ["Drafts", draftCount, FiCheck, "text-slate-600"],
+          ["Drafts", draftCount, FiCheck, "text-[var(--muted)]"],
         ].map(([label, value, Icon, tone]) => (
-          <article key={label} className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-500 sm:text-sm">
-              <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-50 ${tone}`}><Icon aria-hidden /></span>
+          <article key={label} className="min-w-0 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 sm:p-4">
+            <div className="flex items-center gap-2 text-xs font-medium text-[var(--muted)] sm:text-sm">
+              <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--surface-2)] ${tone}`}><Icon aria-hidden /></span>
               <span className="truncate">{label}</span>
             </div>
             <p className={`mt-3 text-2xl font-bold tabular-nums ${tone}`}>{value}</p>
@@ -520,12 +520,12 @@ export default function ProductForm({ productId, onDone }) {
         ))}
       </section>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2">
         <div role="tablist" aria-label="Product entry mode" className="grid w-full grid-cols-2 gap-1 sm:w-auto">
-          <button type="button" role="tab" aria-selected={mode === "single"} onClick={() => setMode("single")} className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${mode === "single" ? "bg-[#1456F0] text-white" : "text-slate-600 hover:bg-slate-50"}`}>Single Product</button>
-          <button type="button" role="tab" aria-selected={mode === "bulk"} onClick={() => setMode("bulk")} className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${mode === "bulk" ? "bg-[#1456F0] text-white" : "text-slate-600 hover:bg-slate-50"}`}>Bulk Upload CSV</button>
+          <button type="button" role="tab" aria-selected={mode === "single"} onClick={() => setMode("single")} className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${mode === "single" ? "bg-[var(--blue)] text-white" : "text-[var(--muted)] hover:bg-[var(--surface-2)]"}`}>Single Product</button>
+          <button type="button" role="tab" aria-selected={mode === "bulk"} onClick={() => setMode("bulk")} className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${mode === "bulk" ? "bg-[var(--blue)] text-white" : "text-[var(--muted)] hover:bg-[var(--surface-2)]"}`}>Bulk Upload CSV</button>
         </div>
-        <button type="button" onClick={saveCsvTemplate} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:w-auto">
+        <button type="button" onClick={saveCsvTemplate} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] sm:w-auto">
           <FiDownload aria-hidden /> Template
         </button>
       </div>
@@ -537,16 +537,16 @@ export default function ProductForm({ productId, onDone }) {
               <div className="mb-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-base font-bold">{editing ? "Edit Product" : "Post New Product"}</h2>
-                  {editing && <button type="button" onClick={() => (onDone ? onDone() : navigate("/admin/products"))} className="min-h-8 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>}
+                  {editing && <button type="button" onClick={() => (onDone ? onDone() : navigate("/admin/products"))} className="min-h-8 rounded-lg border border-[var(--line)] px-3 text-xs font-semibold text-[var(--muted)] hover:bg-[var(--surface-2)]">Cancel</button>}
                 </div>
-                <p className="mt-1 text-sm text-slate-500">Add a product with up to 4 photos</p>
+                <p className="mt-1 text-sm text-[var(--muted)]">Add a product with up to 4 photos</p>
               </div>
 
               <form onSubmit={(event) => { event.preventDefault(); submitProduct("live") }} className="space-y-4">
                 <section>
                   <div className="flex items-center justify-between gap-3">
-                    <label className="text-sm font-semibold">Product Images <span className="text-rose-600">*</span></label>
-                    <span className="text-xs font-medium tabular-nums text-slate-500">{form.images.length} / 4</span>
+                    <label className="text-sm font-semibold">Product Images <span className="text-[var(--danger-text)]">*</span></label>
+                    <span className="text-xs font-medium tabular-nums text-[var(--muted)]">{form.images.length} / 4</span>
                   </div>
                   <div
                     className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4"
@@ -554,12 +554,12 @@ export default function ProductForm({ productId, onDone }) {
                     onDrop={(event) => { event.preventDefault(); handleImageFiles(event.dataTransfer.files) }}
                   >
                     {form.images.map((image, index) => (
-                      <div key={`${image.slice(0, 40)}-${index}`} className="group relative aspect-square overflow-hidden rounded-lg border border-slate-200 bg-white">
+                      <div key={`${image.slice(0, 40)}-${index}`} className="group relative aspect-square overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--surface)]">
                         <img src={image} alt={`${form.name || "Product"} photo ${index + 1}`} className="h-full w-full object-contain" />
                         {index === 0
-                          ? <span className="absolute bottom-2 left-2 rounded-md bg-[#1456F0] px-2 py-1 text-[10px] font-bold text-white">Cover</span>
-                          : <button type="button" onClick={() => setCover(index)} className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-white/95 px-2 py-1 text-[10px] font-semibold text-slate-700 shadow-sm hover:text-[#1456F0]">Set Cover</button>}
-                        <button type="button" onClick={() => removeImage(index)} aria-label={`Remove product photo ${index + 1}`} className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full border border-slate-200 bg-white/95 text-slate-600 shadow-sm hover:text-rose-600">
+                          ? <span className="absolute bottom-2 left-2 rounded-md bg-[var(--blue)] px-2 py-1 text-[10px] font-bold text-white">Cover</span>
+                          : <button type="button" onClick={() => setCover(index)} className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[var(--surface)] px-2 py-1 text-[10px] font-semibold text-[var(--text)] shadow-sm hover:text-[var(--blue)]">Set Cover</button>}
+                        <button type="button" onClick={() => removeImage(index)} aria-label={`Remove product photo ${index + 1}`} className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] shadow-sm hover:text-[var(--danger-text)]">
                           <FiX aria-hidden />
                         </button>
                       </div>
@@ -569,78 +569,78 @@ export default function ProductForm({ productId, onDone }) {
                         type="button"
                         onClick={() => fileRef.current?.click()}
                         disabled={uploading}
-                        className="flex aspect-square flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 px-2 text-center transition hover:border-blue-400 hover:bg-blue-50/40 disabled:opacity-60"
+                        className="flex aspect-square flex-col items-center justify-center rounded-lg border border-dashed border-[var(--line)] bg-[var(--surface-2)] px-2 text-center transition hover:border-[var(--focus)] hover:bg-[var(--surface-2)] disabled:opacity-60"
                       >
-                        <FiUpload aria-hidden className="text-lg text-slate-500" />
-                        <span className="mt-2 text-xs font-semibold text-slate-700">{uploading ? "Preparing…" : "+ Add photo"}</span>
-                        <span className="mt-1 text-[10px] text-slate-500">{4 - form.images.length} slot{4 - form.images.length === 1 ? "" : "s"} left (max 4)</span>
+                        <FiUpload aria-hidden className="text-lg text-[var(--muted)]" />
+                        <span className="mt-2 text-xs font-semibold text-[var(--text)]">{uploading ? "Preparing…" : "+ Add photo"}</span>
+                        <span className="mt-1 text-[10px] text-[var(--muted)]">{4 - form.images.length} slot{4 - form.images.length === 1 ? "" : "s"} left (max 4)</span>
                       </button>
                     )}
                   </div>
                   <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" aria-label="Add product images" onChange={(event) => { handleImageFiles(event.target.files); event.target.value = "" }} />
-                  <p className="mt-2 text-xs text-slate-500">JPG, PNG, or WEBP · Up to 4 images per product</p>
-                  {imageError && <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{imageError}</p>}
-                  {errors.images && <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{errors.images}</p>}
+                  <p className="mt-2 text-xs text-[var(--muted)]">JPG, PNG, or WEBP · Up to 4 images per product</p>
+                  {imageError && <p role="alert" className="mt-1 text-xs font-medium text-[var(--danger-text)]">{imageError}</p>}
+                  {errors.images && <p role="alert" className="mt-1 text-xs font-medium text-[var(--danger-text)]">{errors.images}</p>}
                 </section>
 
                 <div>
-                  <label htmlFor="admin-name" className="text-sm font-semibold">Product Name <span className="text-rose-600">*</span></label>
+                  <label htmlFor="admin-name" className="text-sm font-semibold">Product Name <span className="text-[var(--danger-text)]">*</span></label>
                   <input id="admin-name" required value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="e.g. iPhone 16 Pro Max 256GB" className={INPUT} />
-                  {errors.name && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.name}</p>}
-                  {form.name.trim() && <p className="mt-1 text-xs text-slate-500">Slug: {uniqueSlug(form.name, items, productId)}</p>}
+                  {errors.name && <p role="alert" className="mt-1 text-xs text-[var(--danger-text)]">{errors.name}</p>}
+                  {form.name.trim() && <p className="mt-1 text-xs text-[var(--muted)]">Slug: {uniqueSlug(form.name, items, productId)}</p>}
                 </div>
 
                 <div className="grid min-w-0 gap-3 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="admin-category" className="text-sm font-semibold">Category <span className="text-rose-600">*</span></label>
+                    <label htmlFor="admin-category" className="text-sm font-semibold">Category <span className="text-[var(--danger-text)]">*</span></label>
                     <select id="admin-category" required value={form.category} onChange={(event) => updateField("category", event.target.value)} className={INPUT}>
                       <option value="">Select category...</option>
                       {CATEGORIES.map((category) => <option key={category.slug} value={category.slug}>{category.title}</option>)}
                     </select>
-                    {errors.category && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.category}</p>}
+                    {errors.category && <p role="alert" className="mt-1 text-xs text-[var(--danger-text)]">{errors.category}</p>}
                   </div>
                   <div>
-                    <label htmlFor="admin-condition" className="text-sm font-semibold">Condition <span className="text-rose-600">*</span></label>
+                    <label htmlFor="admin-condition" className="text-sm font-semibold">Condition <span className="text-[var(--danger-text)]">*</span></label>
                     <select id="admin-condition" required value={form.condition} onChange={(event) => updateField("condition", event.target.value)} className={INPUT}>
                       <option value="">Select condition...</option>
                       {CONDITIONS.map((condition) => <option key={condition} value={condition}>{condition}</option>)}
                     </select>
-                    {errors.condition && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.condition}</p>}
+                    {errors.condition && <p role="alert" className="mt-1 text-xs text-[var(--danger-text)]">{errors.condition}</p>}
                   </div>
                 </div>
 
                 <div>
                   <label htmlFor="admin-price" className="text-sm font-semibold">Price (₦)</label>
                   <input id="admin-price" type="number" min="0" step="any" value={form.price} onChange={(event) => updateField("price", event.target.value)} placeholder="Optional" className={INPUT} />
-                  {errors.price && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.price}</p>}
+                  {errors.price && <p role="alert" className="mt-1 text-xs text-[var(--danger-text)]">{errors.price}</p>}
                 </div>
 
                 <section>
                   <div className="flex flex-wrap items-baseline gap-2">
                     <h3 className="text-sm font-semibold">Specifications</h3>
-                    <span className="text-xs text-slate-500">(Optional)</span>
+                    <span className="text-xs text-[var(--muted)]">(Optional)</span>
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">Leave blank for items without specs (e.g., audio)</p>
+                  <p className="mt-1 text-xs text-[var(--muted)]">Leave blank for items without specs (e.g., audio)</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     {form.specs.map((spec, index) => (
-                      <span key={`${spec.label}-${spec.value}-${index}`} className="inline-flex max-w-full items-center gap-1 rounded-full border border-slate-200 bg-slate-50 py-1 pl-3 pr-1 text-xs text-slate-700">
+                      <span key={`${spec.label}-${spec.value}-${index}`} className="inline-flex max-w-full items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface-2)] py-1 pl-3 pr-1 text-xs text-[var(--text)]">
                         <span className="truncate">{spec.label}: {spec.value}</span>
-                        <button type="button" onClick={() => updateField("specs", form.specs.filter((_, specIndex) => specIndex !== index))} aria-label={`Remove ${spec.label} specification`} className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-white hover:text-rose-600"><FiX aria-hidden /></button>
+                        <button type="button" onClick={() => updateField("specs", form.specs.filter((_, specIndex) => specIndex !== index))} aria-label={`Remove ${spec.label} specification`} className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--danger-text)]"><FiX aria-hidden /></button>
                       </span>
                     ))}
                     {!specEditorOpen && (
-                      <button type="button" onClick={() => setSpecEditorOpen(true)} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-dashed border-slate-300 px-3 text-xs font-semibold text-slate-600 hover:border-blue-400 hover:text-blue-700"><FiPlus aria-hidden />Add spec</button>
+                      <button type="button" onClick={() => setSpecEditorOpen(true)} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-dashed border-[var(--line)] px-3 text-xs font-semibold text-[var(--muted)] hover:border-[var(--focus)] hover:text-[var(--blue)]"><FiPlus aria-hidden />Add spec</button>
                     )}
                   </div>
                   {specEditorOpen && (
-                    <div className="mt-3 grid gap-2 rounded-lg border border-dashed border-slate-300 p-3 sm:grid-cols-[1fr_1fr_auto_auto]">
-                      <input aria-label="Specification label" value={specDraft.label} onChange={(event) => setSpecDraft((current) => ({ ...current, label: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addSpecification() } }} placeholder="Label" className="min-h-9 min-w-0 rounded-md border border-slate-200 px-2.5 text-sm outline-none focus:border-blue-500" />
-                      <input aria-label="Specification value" value={specDraft.value} onChange={(event) => setSpecDraft((current) => ({ ...current, value: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addSpecification() } }} placeholder="Value" className="min-h-9 min-w-0 rounded-md border border-slate-200 px-2.5 text-sm outline-none focus:border-blue-500" />
-                      <button type="button" onClick={addSpecification} className="min-h-9 rounded-md bg-[#1456F0] px-3 text-xs font-semibold text-white hover:bg-blue-700">Add</button>
-                      <button type="button" onClick={() => { setSpecEditorOpen(false); setSpecDraft({ label: "", value: "" }); setErrors((current) => ({ ...current, specs: "" })) }} className="min-h-9 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
+                    <div className="mt-3 grid gap-2 rounded-lg border border-dashed border-[var(--line)] p-3 sm:grid-cols-[1fr_1fr_auto_auto]">
+                      <input aria-label="Specification label" value={specDraft.label} onChange={(event) => setSpecDraft((current) => ({ ...current, label: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addSpecification() } }} placeholder="Label" className="min-h-9 min-w-0 rounded-md border border-[var(--line)] px-2.5 text-sm outline-none focus:border-[var(--focus)]" />
+                      <input aria-label="Specification value" value={specDraft.value} onChange={(event) => setSpecDraft((current) => ({ ...current, value: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addSpecification() } }} placeholder="Value" className="min-h-9 min-w-0 rounded-md border border-[var(--line)] px-2.5 text-sm outline-none focus:border-[var(--focus)]" />
+                      <button type="button" onClick={addSpecification} className="min-h-9 rounded-md bg-[var(--blue)] px-3 text-xs font-semibold text-white hover:bg-[var(--blue)]">Add</button>
+                      <button type="button" onClick={() => { setSpecEditorOpen(false); setSpecDraft({ label: "", value: "" }); setErrors((current) => ({ ...current, specs: "" })) }} className="min-h-9 rounded-md border border-[var(--line)] px-3 text-xs font-semibold text-[var(--muted)] hover:bg-[var(--surface-2)]">Cancel</button>
                     </div>
                   )}
-                  {errors.specs && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.specs}</p>}
+                  {errors.specs && <p role="alert" className="mt-1 text-xs text-[var(--danger-text)]">{errors.specs}</p>}
                 </section>
 
                 <div>
@@ -653,48 +653,48 @@ export default function ProductForm({ productId, onDone }) {
             <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
               <section className={CARD}>
                 <h2 className="text-base font-bold">Storefront Preview</h2>
-                <div className="mt-4 rounded-lg border border-slate-200 bg-white p-3">
+                <div className="mt-4 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3">
                   <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 sm:grid-cols-[112px_minmax(0,1fr)]">
-                    <ProductPhoto src={selectedPhoto} alt={form.name ? `${form.name} preview` : "Product photo preview"} className="aspect-square rounded-md border border-slate-100" />
+                    <ProductPhoto src={selectedPhoto} alt={form.name ? `${form.name} preview` : "Product photo preview"} className="aspect-square rounded-md border border-[var(--line)]" />
                     <div className="min-w-0 py-1">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{CATEGORIES.find((item) => item.slug === form.category)?.title || "CATEGORY"}</p>
-                      <p className="mt-1 break-words text-sm font-bold text-slate-900">{form.name || "Product name"}</p>
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">{CATEGORIES.find((item) => item.slug === form.category)?.title || "CATEGORY"}</p>
+                      <p className="mt-1 break-words text-sm font-bold text-[var(--text)]">{form.name || "Product name"}</p>
                       <p className="mt-1 text-sm font-bold tabular-nums">{form.price.trim() ? formatNaira(Number(form.price)) : "—"}</p>
                       {form.specs.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1.5">
-                          {form.specs.map((spec, index) => <span key={`${spec.label}-${index}`} className="max-w-full truncate rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-600">{spec.label}: {spec.value}</span>)}
+                          {form.specs.map((spec, index) => <span key={`${spec.label}-${index}`} className="max-w-full truncate rounded-full bg-[var(--surface-2)] px-2 py-1 text-[10px] text-[var(--muted)]">{spec.label}: {spec.value}</span>)}
                         </div>
                       )}
-                      {form.description.trim() && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-600">{form.description}</p>}
+                      {form.description.trim() && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[var(--muted)]">{form.description}</p>}
                     </div>
                   </div>
                   {form.images.length > 1 && (
                     <div className="mt-3 flex flex-wrap gap-2">
                       {form.images.map((image, index) => (
-                        <button key={`${image.slice(0, 40)}-preview-${index}`} type="button" onClick={() => setSelectedImage(index)} aria-label={`Preview product image ${index + 1}`} aria-pressed={selectedImage === index} className={`h-12 w-12 overflow-hidden rounded-md border bg-white ${selectedImage === index ? "border-2 border-[#1456F0]" : "border-slate-200"}`}>
+                        <button key={`${image.slice(0, 40)}-preview-${index}`} type="button" onClick={() => setSelectedImage(index)} aria-label={`Preview product image ${index + 1}`} aria-pressed={selectedImage === index} className={`h-12 w-12 overflow-hidden rounded-md border bg-[var(--surface)] ${selectedImage === index ? "border-2 border-[var(--blue)]" : "border-[var(--line)]"}`}>
                           <img src={image} alt="" className="h-full w-full object-contain" />
                         </button>
                       ))}
                     </div>
                   )}
-                  <p className="mt-3 text-[10px] italic text-slate-500">Read-only preview · No ordering in admin</p>
+                  <p className="mt-3 text-[10px] italic text-[var(--muted)]">Read-only preview · No ordering in admin</p>
                 </div>
               </section>
 
               <section className={CARD}>
                 <div className="flex items-center justify-between gap-3">
                   <label htmlFor="admin-live-toggle" className="text-sm font-semibold">Live on Storefront</label>
-                  <button id="admin-live-toggle" type="button" role="switch" aria-checked={form.isPublished} onClick={() => updateField("isPublished", !form.isPublished)} className={`relative h-7 w-12 rounded-full transition ${form.isPublished ? "bg-emerald-500" : "bg-slate-300"}`}>
-                    <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition ${form.isPublished ? "left-6" : "left-1"}`} />
+                  <button id="admin-live-toggle" type="button" role="switch" aria-checked={form.isPublished} onClick={() => updateField("isPublished", !form.isPublished)} className={`relative h-7 w-12 rounded-full transition ${form.isPublished ? "bg-[var(--success-text)]" : "bg-[var(--line)]"}`}>
+                    <span className={`absolute top-1 h-5 w-5 rounded-full bg-[var(--surface)] transition ${form.isPublished ? "left-6" : "left-1"}`} />
                   </button>
                 </div>
-                <button type="button" disabled={!publishReady || !form.isPublished || priceError || busy || uploading} onClick={() => submitProduct("live")} className="mt-4 min-h-11 w-full rounded-lg bg-[#1456F0] px-4 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
+                <button type="button" disabled={!publishReady || !form.isPublished || priceError || busy || uploading} onClick={() => submitProduct("live")} className="mt-4 min-h-11 w-full rounded-lg bg-[var(--blue)] px-4 text-sm font-bold text-white transition hover:bg-[var(--blue)] disabled:cursor-not-allowed disabled:bg-[var(--surface-2)] disabled:text-[var(--muted)]">
                   {busy ? "Saving…" : "Publish Product"}
                 </button>
-                <p className="mt-2 text-center text-xs text-slate-500">
+                <p className="mt-2 text-center text-xs text-[var(--muted)]">
                   {!publishReady ? "Fill all required (*) fields to publish" : !form.isPublished ? "Turn on Live on Storefront to publish" : priceError ? "Enter a valid price to publish" : "Ready to publish"}
                 </p>
-                <button type="button" disabled={busy || uploading} onClick={() => submitProduct("draft")} className="mt-3 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60">
+                <button type="button" disabled={busy || uploading} onClick={() => submitProduct("draft")} className="mt-3 min-h-11 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] disabled:cursor-not-allowed disabled:opacity-60">
                   {busy ? "Saving…" : "Save as Draft"}
                 </button>
               </section>
@@ -705,44 +705,44 @@ export default function ProductForm({ productId, onDone }) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold">Recent Catalog Uploads</h2>
-                <p className="mt-1 text-xs text-slate-500">{filteredItems.length} matching catalog item(s)</p>
+                <p className="mt-1 text-xs text-[var(--muted)]">{filteredItems.length} matching catalog item(s)</p>
               </div>
-              <div className="flex items-center gap-2 text-xs text-slate-500">
+              <div className="flex items-center gap-2 text-xs text-[var(--muted)]">
                 <span>{currentPage} of {pageCount}</span>
-                <button type="button" aria-label="Previous page" disabled={currentPage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 disabled:opacity-40">‹</button>
-                <button type="button" aria-label="Next page" disabled={currentPage >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 disabled:opacity-40">›</button>
+                <button type="button" aria-label="Previous page" disabled={currentPage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="grid h-8 w-8 place-items-center rounded-lg border border-[var(--line)] disabled:opacity-40">‹</button>
+                <button type="button" aria-label="Next page" disabled={currentPage >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))} className="grid h-8 w-8 place-items-center rounded-lg border border-[var(--line)] disabled:opacity-40">›</button>
               </div>
             </div>
             {visibleItems.length === 0 ? (
-              <p className="mt-5 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">No catalog items match the current search.</p>
+              <p className="mt-5 rounded-lg bg-[var(--surface-2)] p-4 text-sm text-[var(--muted)]">No catalog items match the current search.</p>
             ) : (
               <>
                 <div className="mt-4 hidden overflow-x-auto lg:block">
                   <table className="w-full min-w-[720px] text-left text-sm">
-                    <thead className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
+                    <thead className="border-b border-[var(--line)] text-xs font-semibold uppercase text-[var(--muted)]">
                       <tr><th className="py-3 pr-3">Product</th><th className="px-3 py-3">Category</th><th className="px-3 py-3">Condition</th><th className="px-3 py-3">Price</th><th className="px-3 py-3">Photos</th><th className="px-3 py-3">Status</th><th className="px-3 py-3 text-right">Actions</th></tr>
                     </thead>
                     <tbody>
                       {visibleItems.map((product) => (
-                        <tr key={product.id} className="border-b border-slate-100 last:border-0">
+                        <tr key={product.id} className="border-b border-[var(--line)] last:border-0">
                           <td className="py-3 pr-3">
                             <div className="flex min-w-0 items-center gap-3">
-                              <ProductPhoto src={product.images?.[0] || product.image || product.imageUrl} alt="" className="h-10 w-10 rounded-md border border-slate-200" />
+                              <ProductPhoto src={product.images?.[0] || product.image || product.imageUrl} alt="" className="h-10 w-10 rounded-md border border-[var(--line)]" />
                               <span className="block truncate font-semibold">{product.name || "Untitled product"}</span>
                             </div>
                           </td>
-                          <td className="px-3 py-3 text-slate-600">{CATEGORIES.find((item) => item.slug === product.category)?.title || product.category || "—"}</td>
-                          <td className="px-3 py-3 text-slate-600">{product.condition || "—"}</td>
+                          <td className="px-3 py-3 text-[var(--muted)]">{CATEGORIES.find((item) => item.slug === product.category)?.title || product.category || "—"}</td>
+                          <td className="px-3 py-3 text-[var(--muted)]">{product.condition || "—"}</td>
                           <td className="px-3 py-3 font-semibold tabular-nums">{formatNaira(product.price)}</td>
-                          <td className="px-3 py-3 text-slate-600">{Math.min(4, product.images?.length || (product.image ? 1 : 0))} / 4</td>
+                          <td className="px-3 py-3 text-[var(--muted)]">{Math.min(4, product.images?.length || (product.image ? 1 : 0))} / 4</td>
                           <td className="px-3 py-3"><ProductStatus status={product.status} /></td>
                           <td className="px-3 py-3">
                             <div className="flex justify-end gap-1">
-                              <button type="button" onClick={() => navigate(`/admin/products/${encodeURIComponent(product.id)}/edit`)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">Edit</button>
-                              <button type="button" disabled={product.status !== "live" && !canPublishProduct(product)} title={product.status !== "live" && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before publishing." : undefined} onClick={() => toggleProduct(product)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.status === "live" ? "Unpublish" : "Publish"}</button>
+                              <button type="button" onClick={() => navigate(`/admin/products/${encodeURIComponent(product.id)}/edit`)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-[var(--blue)] hover:bg-[var(--surface-2)]">Edit</button>
+                              <button type="button" disabled={product.status !== "live" && !canPublishProduct(product)} title={product.status !== "live" && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before publishing." : undefined} onClick={() => toggleProduct(product)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-[var(--muted)] hover:bg-[var(--surface-2)] disabled:cursor-not-allowed disabled:opacity-40">{product.status === "live" ? "Unpublish" : "Publish"}</button>
                               {deleteId === product.id
-                                ? <button type="button" onClick={() => removeProduct(product.id)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-rose-700">Confirm</button>
-                                : <button type="button" onClick={() => setDeleteId(product.id)} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"><FiTrash2 aria-hidden />Delete</button>}
+                                ? <button type="button" onClick={() => removeProduct(product.id)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-[var(--danger-text)]">Confirm</button>
+                                : <button type="button" onClick={() => setDeleteId(product.id)} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-xs font-semibold text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"><FiTrash2 aria-hidden />Delete</button>}
                             </div>
                           </td>
                         </tr>
@@ -750,19 +750,19 @@ export default function ProductForm({ productId, onDone }) {
                     </tbody>
                   </table>
                 </div>
-                <div className="mt-3 divide-y divide-slate-100 lg:hidden">
+                <div className="mt-3 divide-y divide-[var(--line)] lg:hidden">
                   {visibleItems.map((product) => (
                     <article key={product.id} className="flex min-w-0 gap-3 py-3">
-                      <ProductPhoto src={product.images?.[0] || product.image || product.imageUrl} alt="" className="h-14 w-14 shrink-0 rounded-md border border-slate-200" />
+                      <ProductPhoto src={product.images?.[0] || product.image || product.imageUrl} alt="" className="h-14 w-14 shrink-0 rounded-md border border-[var(--line)]" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2"><p className="break-words text-sm font-semibold">{product.name || "Untitled product"}</p><ProductStatus status={product.status} /></div>
-                        <p className="mt-1 truncate text-xs text-slate-500">{CATEGORIES.find((item) => item.slug === product.category)?.title || product.category || "—"} · {product.condition || "—"} · {formatNaira(product.price)}</p>
+                        <p className="mt-1 truncate text-xs text-[var(--muted)]">{CATEGORIES.find((item) => item.slug === product.category)?.title || product.category || "—"} · {product.condition || "—"} · {formatNaira(product.price)}</p>
                         <div className="mt-2 flex flex-wrap gap-3">
-                          <button type="button" onClick={() => navigate(`/admin/products/${encodeURIComponent(product.id)}/edit`)} className="text-xs font-semibold text-blue-700">Edit</button>
-                          <button type="button" disabled={product.status !== "live" && !canPublishProduct(product)} title={product.status !== "live" && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before publishing." : undefined} onClick={() => toggleProduct(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.status === "live" ? "Unpublish" : "Publish"}</button>
+                          <button type="button" onClick={() => navigate(`/admin/products/${encodeURIComponent(product.id)}/edit`)} className="text-xs font-semibold text-[var(--blue)]">Edit</button>
+                          <button type="button" disabled={product.status !== "live" && !canPublishProduct(product)} title={product.status !== "live" && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before publishing." : undefined} onClick={() => toggleProduct(product)} className="text-xs font-semibold text-[var(--muted)] disabled:cursor-not-allowed disabled:opacity-40">{product.status === "live" ? "Unpublish" : "Publish"}</button>
                           {deleteId === product.id
-                            ? <button type="button" onClick={() => removeProduct(product.id)} className="text-xs font-semibold text-rose-700">Confirm delete</button>
-                            : <button type="button" onClick={() => setDeleteId(product.id)} className="text-xs font-semibold text-rose-600">Delete</button>}
+                            ? <button type="button" onClick={() => removeProduct(product.id)} className="text-xs font-semibold text-[var(--danger-text)]">Confirm delete</button>
+                            : <button type="button" onClick={() => setDeleteId(product.id)} className="text-xs font-semibold text-[var(--danger-text)]">Delete</button>}
                         </div>
                       </div>
                     </article>
@@ -776,47 +776,47 @@ export default function ProductForm({ productId, onDone }) {
         <section className={`${CARD} space-y-4`}>
           <div>
             <h2 className="text-lg font-bold">Bulk Upload CSV</h2>
-            <p className="mt-1 text-sm text-slate-500">Import product details and up to four image paths per row.</p>
+            <p className="mt-1 text-sm text-[var(--muted)]">Import product details and up to four image paths per row.</p>
           </div>
           <div
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => { event.preventDefault(); handleCsvFile(event.dataTransfer.files?.[0]) }}
-            className="flex min-h-36 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-center"
+            className="flex min-h-36 flex-col items-center justify-center rounded-lg border border-dashed border-[var(--line)] bg-[var(--surface-2)] p-5 text-center"
           >
-            <FiUpload aria-hidden className="text-xl text-slate-500" />
+            <FiUpload aria-hidden className="text-xl text-[var(--muted)]" />
             <p className="mt-2 text-sm font-semibold">Drop a .csv file or browse</p>
-            <p className="mt-1 text-xs text-slate-500">Use the downloaded template. Separate multiple image paths with |.</p>
+            <p className="mt-1 text-xs text-[var(--muted)]">Use the downloaded template. Separate multiple image paths with |.</p>
             <input ref={csvRef} type="file" accept=".csv,text/csv" className="sr-only" aria-label="Choose CSV file" onChange={(event) => { handleCsvFile(event.target.files?.[0]); event.target.value = "" }} />
-            <button type="button" onClick={() => csvRef.current?.click()} className="mt-3 min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Browse CSV</button>
+            <button type="button" onClick={() => csvRef.current?.click()} className="mt-3 min-h-9 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--text)] hover:bg-[var(--surface-2)]">Browse CSV</button>
           </div>
-          {csvError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{csvError}</p>}
-          {csvMessage && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{csvMessage}</p>}
+          {csvError && <p role="alert" className="rounded-lg border border-[var(--danger-text)] bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-text)]">{csvError}</p>}
+          {csvMessage && <p role="status" className="rounded-lg border border-[var(--success-text)] bg-[var(--success-bg)] px-3 py-2 text-sm text-[var(--success-text)]">{csvMessage}</p>}
           {csvRows.length > 0 && (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-slate-600">{csvRows.filter((row) => row.errors.length === 0).length} valid · {csvRows.filter((row) => row.errors.length > 0).length} errors</p>
-                <button type="button" disabled={busy || !csvRows.some((row) => row.errors.length === 0)} onClick={importValidRows} className="min-h-10 rounded-lg bg-[#1456F0] px-4 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50">{busy ? "Importing…" : "Import Valid Rows"}</button>
+                <p className="text-sm text-[var(--muted)]">{csvRows.filter((row) => row.errors.length === 0).length} valid · {csvRows.filter((row) => row.errors.length > 0).length} errors</p>
+                <button type="button" disabled={busy || !csvRows.some((row) => row.errors.length === 0)} onClick={importValidRows} className="min-h-10 rounded-lg bg-[var(--blue)] px-4 text-sm font-bold text-white hover:bg-[var(--blue)] disabled:opacity-50">{busy ? "Importing…" : "Import Valid Rows"}</button>
               </div>
-              <div className="overflow-x-auto rounded-lg border border-slate-200">
+              <div className="overflow-x-auto rounded-lg border border-[var(--line)]">
                 <table className="w-full min-w-[680px] border-collapse text-left text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                  <thead className="bg-[var(--surface-2)] text-xs uppercase text-[var(--muted)]">
                     <tr><th className="px-3 py-2.5">Row</th><th className="px-3 py-2.5">Product</th><th className="px-3 py-2.5">Category</th><th className="px-3 py-2.5">Condition</th><th className="px-3 py-2.5">Photos</th><th className="px-3 py-2.5">Validation</th></tr>
                   </thead>
                   <tbody>
                     {csvRows.map((row) => (
-                      <tr key={`${row.rowNumber}-${row.name}`} className="border-t border-slate-100">
-                        <td className="px-3 py-3 tabular-nums text-slate-500">{row.rowNumber}</td>
+                      <tr key={`${row.rowNumber}-${row.name}`} className="border-t border-[var(--line)]">
+                        <td className="px-3 py-3 tabular-nums text-[var(--muted)]">{row.rowNumber}</td>
                         <td className="px-3 py-3 font-medium">{row.name}</td>
                         <td className="px-3 py-3">{row.category}</td>
                         <td className="px-3 py-3">{row.condition}</td>
                         <td className="px-3 py-3">{row.imageCount} / 4</td>
-                        <td className={`max-w-[280px] px-3 py-3 text-xs ${row.errors.length ? "text-rose-600" : "text-emerald-700"}`}>{row.errors.join(" ") || "Ready to import"}</td>
+                        <td className={`max-w-[280px] px-3 py-3 text-xs ${row.errors.length ? "text-[var(--danger-text)]" : "text-[var(--success-text)]"}`}>{row.errors.join(" ") || "Ready to import"}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <details className="text-xs text-slate-500">
+              <details className="text-xs text-[var(--muted)]">
                 <summary className="cursor-pointer font-semibold">CSV headers</summary>
                 <p className="mt-2 break-words leading-relaxed">{CSV_HEADERS.join(",")}</p>
               </details>

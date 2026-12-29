@@ -13,6 +13,7 @@ import {
   FiX,
 } from "react-icons/fi"
 import { Link, Outlet, useLocation } from "react-router-dom"
+import ThemeToggle from "../common/ThemeToggle.jsx"
 
 const NAV_ITEMS = [
   { to: "/admin/overview", label: "Overview", icon: <FiHome aria-hidden /> },
@@ -40,8 +41,8 @@ function isItemActive(item, pathname) {
 function navItemClass(active) {
   return `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition ${
     active
-      ? "bg-[#1456F0] text-white"
-      : "text-slate-600 hover:bg-slate-100 hover:text-[#0B1526]"
+      ? "bg-[var(--blue)] text-white"
+      : "text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
   }`
 }
 
@@ -66,7 +67,7 @@ function AdminNav({ pathname, onNavigate, mobile = false }) {
         })}
       </nav>
       <div className="mt-7">
-        <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+        <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
           Coming later
         </p>
         <div className="space-y-1">
@@ -76,18 +77,18 @@ function AdminNav({ pathname, onNavigate, mobile = false }) {
               type="button"
               disabled
               title="Coming once customer accounts launch"
-              className="flex min-h-11 w-full cursor-not-allowed items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-slate-400"
+              className="flex min-h-11 w-full cursor-not-allowed items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-[var(--muted)]"
             >
               <span className="grid h-5 w-5 shrink-0 place-items-center text-base">{item.icon}</span>
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+              <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
                 Soon
               </span>
             </button>
           ))}
         </div>
       </div>
-      {mobile && <div className="mt-6 border-t border-slate-200" />}
+      {mobile && <div className="mt-6 border-t border-[var(--line)]" />}
     </>
   )
 }
@@ -118,40 +119,40 @@ export default function AdminLayout({ onLogout }) {
   }, [drawerOpen])
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-[#0B1526]">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-slate-200 bg-white px-4 py-5 xl:w-64 lg:flex">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-[var(--line)] bg-[var(--surface)] px-4 py-5 xl:w-64 lg:flex">
         <div className="px-2">
-          <Link to="/admin" className="block text-lg font-bold tracking-[-0.03em] text-[#0B1526]">
+          <Link to="/admin" className="block text-lg font-bold tracking-[-0.03em] text-[var(--text)]">
             SkyLarksPlace.
           </Link>
-          <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+          <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted)]">
             Admin Dashboard
           </p>
         </div>
         <div className="mt-8">
           <AdminNav pathname={pathname} />
         </div>
-        <div className="mt-auto border-t border-slate-200 pt-4">
+        <div className="mt-auto border-t border-[var(--line)] pt-4">
           <a
             href="/"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-[#0B1526]"
+            className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
           >
             Live Storefront <span aria-hidden>↗</span>
           </a>
-          <div className="mt-3 flex items-center gap-3 rounded-xl bg-slate-50 p-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#E8EEFF] text-sm font-bold text-[#1456F0]">
+          <div className="mt-3 flex items-center gap-3 rounded-xl bg-[var(--surface-2)] p-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--surface-2)] text-sm font-bold text-[var(--blue)]">
               A
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">Admin</p>
-              <p className="truncate text-xs text-slate-500">Lagos, Nigeria</p>
+              <p className="truncate text-xs text-[var(--muted)]">Lagos, Nigeria</p>
             </div>
             <button
               type="button"
               onClick={onLogout}
-              className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 transition hover:bg-white hover:text-[#0B1526] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/40"
+              className="rounded-lg px-2 py-1 text-xs font-semibold text-[var(--muted)] transition hover:bg-[var(--surface)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus)]"
             >
               Sign out
             </button>
@@ -174,20 +175,20 @@ export default function AdminLayout({ onLogout }) {
         aria-label="Admin navigation drawer"
         aria-hidden={!drawerOpen}
         inert={!drawerOpen || undefined}
-        className={`fixed inset-y-0 left-0 z-50 flex w-[min(84vw,320px)] flex-col border-r border-slate-200 bg-white p-4 shadow-xl transition-transform lg:hidden ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-[min(84vw,320px)] flex-col border-r border-[var(--line)] bg-[var(--surface)] text-[var(--text)] p-4 shadow-xl transition-transform motion-reduce:transition-none lg:hidden ${
           drawerOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-start justify-between border-b border-slate-200 pb-4">
+        <div className="flex items-start justify-between border-b border-[var(--line)] pb-4">
           <div>
             <p className="text-lg font-bold tracking-[-0.03em]">SkyLarksPlace.</p>
-            <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Admin</p>
+            <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted)]">Admin</p>
           </div>
           <button
             type="button"
             onClick={() => setDrawerOpen(false)}
             aria-label="Close admin navigation"
-            className="grid h-10 w-10 place-items-center rounded-lg border border-slate-200 text-slate-600 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/40"
+            className="grid h-10 w-10 place-items-center rounded-lg border border-[var(--line)] text-[var(--muted)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus)]"
           >
             <FiX aria-hidden />
           </button>
@@ -195,46 +196,46 @@ export default function AdminLayout({ onLogout }) {
         <div className="mt-5 flex-1 overflow-y-auto">
           <AdminNav pathname={pathname} onNavigate={() => setDrawerOpen(false)} mobile />
         </div>
-        <div className="border-t border-slate-200 pt-3">
-          <Link to="/" target="_blank" rel="noopener noreferrer" onClick={() => setDrawerOpen(false)} className="flex min-h-10 items-center px-3 text-sm font-medium text-slate-600">
+        <div className="border-t border-[var(--line)] pt-3">
+          <Link to="/" target="_blank" rel="noopener noreferrer" onClick={() => setDrawerOpen(false)} className="flex min-h-10 items-center px-3 text-sm font-medium text-[var(--muted)]">
             Live Storefront ↗
           </Link>
-          <button type="button" onClick={onLogout} className="mt-1 min-h-10 w-full rounded-lg px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-100">
+          <button type="button" onClick={onLogout} className="mt-1 min-h-10 w-full rounded-lg px-3 text-left text-sm font-semibold text-[var(--muted)] hover:bg-[var(--surface-2)]">
             Sign out
           </button>
         </div>
       </aside>
 
       <div className="min-h-screen lg:pl-60 xl:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-slate-200 bg-white px-3 sm:px-5 lg:px-6">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-[var(--line)] bg-[var(--surface)] px-3 sm:px-5 lg:px-6">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open admin navigation"
             aria-expanded={drawerOpen}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/40 lg:hidden"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[var(--muted)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus)] lg:hidden"
           >
             <FiMenu aria-hidden />
           </button>
           <div className="min-w-0 flex-1 lg:hidden">
             <p className="truncate text-sm font-bold tracking-[-0.02em]">SkyLarksPlace.</p>
-            <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">Admin</p>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">Admin</p>
           </div>
           <div className="hidden min-w-0 flex-1 items-center gap-5 lg:flex">
             <p className="shrink-0 text-sm font-semibold">
-              <span className="text-slate-500">Admin</span>
-              <span className="mx-2 text-slate-300">/</span>
+              <span className="text-[var(--muted)]">Admin</span>
+              <span className="mx-2 text-[var(--muted)]">/</span>
               {currentView}
             </p>
             <label className="relative mx-auto block w-full max-w-[420px]">
               <span className="sr-only">Search products or category</span>
-              <FiSearch aria-hidden className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <FiSearch aria-hidden className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Search products or category..."
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface-input)] pl-9 pr-3 text-sm text-[var(--text)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--focus)] focus:ring-1 focus:ring-[var(--focus)]"
               />
             </label>
           </div>
@@ -242,7 +243,7 @@ export default function AdminLayout({ onLogout }) {
             type="button"
             disabled
             aria-label="Notifications coming soon"
-            className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 sm:grid"
+            className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-[var(--muted)] sm:grid"
           >
             <FiBell aria-hidden />
           </button>
@@ -250,13 +251,14 @@ export default function AdminLayout({ onLogout }) {
             type="button"
             disabled
             aria-label="Help coming soon"
-            className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 lg:grid"
+            className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-[var(--muted)] lg:grid"
           >
             <FiHelpCircle aria-hidden />
           </button>
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E8EEFF] text-xs font-bold text-[#1456F0]" aria-label="Admin profile">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--surface-2)] text-xs font-bold text-[var(--blue)]" aria-label="Admin profile">
             A
           </span>
+          <ThemeToggle className="h-9 w-9 shrink-0" />
         </header>
 
         <main className="mx-auto min-h-[calc(100vh-4rem)] max-w-[1600px] px-4 py-5 pb-24 sm:px-6 md:py-7 lg:px-8 lg:pb-8">
@@ -264,7 +266,7 @@ export default function AdminLayout({ onLogout }) {
         </main>
       </div>
 
-      <nav aria-label="Admin quick navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label="Admin quick navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-[var(--line)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom)] lg:hidden">
         {[
           { to: "/admin/overview", label: "Overview", icon: <FiHome aria-hidden /> },
           { to: "/admin/products", label: "Catalog", icon: <FiBox aria-hidden /> },
@@ -281,10 +283,10 @@ export default function AdminLayout({ onLogout }) {
               onClick={() => setDrawerOpen(false)}
               aria-current={active ? "page" : undefined}
               className={`relative flex min-h-14 flex-col items-center justify-center gap-1 text-[10px] font-medium ${
-                active ? "text-[#1456F0]" : "text-slate-500"
+                active ? "text-[var(--blue)]" : "text-[var(--muted)]"
               }`}
             >
-              {active && <span className="absolute inset-x-5 top-0 h-0.5 bg-[#1456F0]" aria-hidden />}
+              {active && <span className="absolute inset-x-5 top-0 h-0.5 bg-[var(--blue)]" aria-hidden />}
               <span className="text-base">{item.icon}</span>
               {item.label}
             </Link>
