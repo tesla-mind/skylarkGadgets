@@ -69,6 +69,7 @@ export default function SearchPage() {
   const results = useMemo(() => {
     return products.filter((product) => matchesSearchQuery(product, query))
   }, [products, query])
+  console.log("[SearchPage Products]", results)
 
   const updateQuery = (value) => {
     const search = value ? `?q=${encodeURIComponent(value)}` : ""

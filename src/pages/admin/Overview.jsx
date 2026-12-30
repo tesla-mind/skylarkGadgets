@@ -38,6 +38,7 @@ export default function Overview({ onAdd, onEdit, onGoProducts }) {
     .filter((product) => productMatchesSearch(product, searchQuery))
     .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime())
     .slice(0, 5), [products, searchQuery])
+  console.log("[AdminOverview RecentProducts]", recent)
 
   const metrics = [
     { label: "Active Products", value: activeCount, icon: FiBox, color: "bg-blue-50 text-blue-700" },

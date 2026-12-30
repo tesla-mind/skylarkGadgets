@@ -76,6 +76,7 @@ export default function Products({ onAdd, onEdit }) {
     if (statusFilter === "Inactive" && product.isActive) return false
     return true
   }), [categoryFilter, items, searchQuery, statusFilter])
+  console.log("[AdminProducts]", shown)
 
   async function toggle(product) {
     setError("")

@@ -7,17 +7,41 @@ export function CartProvider({ children }) {
   const [toast, setToast] = useState("")
 
   const addItem = useCallback((product, quantity = 1) => {
-    if (!product?.slug) return
+    const productId = product?.productId ?? product?.id ?? product?._id
+    const productSlug = String(product?.slug || "").trim()
+    if ((productId == null || String(productId).trim() === "") && !productSlug) {
+      setToast("This product is missing an ID and could not be added.")
+      return
+    }
+
+    const selectedVariant = product.selectedVariant
+      || (Array.isArray(product.variants) ? product.variants[0] : null)
+    const variantId = selectedVariant?.variantId ?? selectedVariant?.id ?? selectedVariant?.sku ?? "default"
+    const productKey = productId != null && String(productId).trim() !== ""
+      ? `product-${productId}`
+      : `slug-${productSlug}`
+    const cartKey = selectedVariant ? `${productKey}-variant-${variantId}` : productKey
+    const primaryImage = product.imageGallery?.find((image) => image.isPrimary)?.imageUrl
+      || product.imageGallery?.[0]?.imageUrl
+      || product.images?.find?.((image) => image?.isPrimary || image?.is_primary)?.url
+    const cartProduct = {
+      ...product,
+      id: productId ?? product.id ?? product._id,
+      slug: cartKey,
+      imageUrl: product.imageUrl || product.image || primaryImage || "",
+      price: selectedVariant?.price ?? product.price,
+      selectedVariant,
+    }
     const count = Math.max(1, Number(quantity) || 1)
     setItems((current) => {
-      const existing = current.find((item) => item.slug === product.slug)
+      const existing = current.find((item) => item.slug === cartKey)
       return existing
-        ? current.map((item) => item.slug === product.slug
+        ? current.map((item) => item.slug === cartKey
           ? { ...item, quantity: item.quantity + count }
           : item)
-        : [...current, { slug: product.slug, quantity: count, product }]
+        : [...current, { slug: cartKey, quantity: count, product: cartProduct }]
     })
-    setToast(`${product.name} added to bag`)
+    setToast(`${product.name || "Product"} added to bag`)
   }, [])
 
   const removeItem = useCallback((slug) => {

@@ -666,6 +666,7 @@ export default function ProductForm({ productId, onDone }) {
   }
 
   if (loading) return <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">Loading catalog…</p>
+  console.log("[AdminProductForm CatalogList]", visibleItems)
 
   return (
     <div className="space-y-5">

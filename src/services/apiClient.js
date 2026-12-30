@@ -29,6 +29,51 @@ export const apiClient = axios.create({
   headers: { "Content-Type": "application/json" },
 })
 
+function redactDebugValue(value) {
+  if (Array.isArray(value)) return value.map(redactDebugValue)
+  if (typeof value === "string") {
+    return /^\s*Bearer\s+/i.test(value)
+      || /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value)
+      ? "[redacted]"
+      : value
+  }
+  if (!value || typeof value !== "object") return value
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [
+    key,
+    /token|authorization|secret|signature|api.?key|password|credential/i.test(key)
+      ? "[redacted]"
+      : redactDebugValue(entry),
+  ]))
+}
+
+function getDebugUrl(config) {
+  try {
+    const url = new URL(config.url || "", config.baseURL || API_BASE_URL)
+    url.username = ""
+    url.password = ""
+    for (const key of url.searchParams.keys()) {
+      if (/token|authorization|auth|secret|signature|api.?key|password|credential/i.test(key)) {
+        url.searchParams.set(key, "[redacted]")
+      }
+    }
+    return url.toString()
+  } catch {
+    return String(config.url || "").replace(/([?&][^=&#]+)=([^&#]*)/g, (match, key) =>
+      /token|authorization|auth|secret|signature|api.?key|password|credential/i.test(key)
+        ? `${key}=[redacted]`
+        : match)
+  }
+}
+
+function logGetResponse(response, config = response?.config) {
+  if (String(config?.method || "").toLowerCase() !== "get") return
+  console.log("[GET response]", {
+    url: getDebugUrl(config),
+    status: response?.status ?? null,
+    payload: redactDebugValue(response?.data ?? null),
+  })
+}
+
 apiClient.interceptors.request.use((config) => {
   if (isLoginRequest(config) || typeof sessionStorage === "undefined") return config
 
@@ -48,8 +93,12 @@ apiClient.interceptors.request.use((config) => {
 })
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    logGetResponse(response)
+    return response
+  },
   (error) => {
+    logGetResponse(error.response, error.config)
     if (error.response?.status === 401 && !isLoginRequest(error.config)) {
       const hadToken = clearAdminSession()
       if (hadToken) redirectToAdminLogin()

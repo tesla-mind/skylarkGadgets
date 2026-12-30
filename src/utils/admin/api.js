@@ -89,6 +89,15 @@ function getRootCause(error) {
   return cause
 }
 
+function adminGetLogTag(path) {
+  if (path === "/auth/me") return "[AUTH_ME]"
+  if (path === "/admin/categories") return "[CATEGORIES]"
+  if (path === "/brands") return "[BRANDS]"
+  if (path === "/attributes") return "[ATTRIBUTES]"
+  if (path.startsWith("/admin/products/")) return "[ADMIN_PRODUCT]"
+  return "[ADMIN_GET]"
+}
+
 async function request(path, config = {}) {
   const isLogin = path === "/auth/login"
   const token = isLogin ? null : getToken()
@@ -106,6 +115,12 @@ async function request(path, config = {}) {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
     })
+    if (String(config.method || "get").toLowerCase() === "get" && path !== "/admin/products") {
+      console.log(adminGetLogTag(path), {
+        url: path,
+        raw: redactDiagnosticData(response.data),
+      })
+    }
     return response.data
   } catch (error) {
     if (error.response?.status === 401 && !isLogin) {
@@ -337,7 +352,13 @@ function normalizeReferences(data, prefix) {
 }
 
 export async function getProducts() {
-  return normalizeProducts(await request("/admin/products"))
+  const raw = await request("/admin/products")
+  const list = asList(raw)
+  console.log("[ADMIN_LIST]", {
+    raw: redactDiagnosticData(raw),
+    list: redactDiagnosticData(list),
+  })
+  return normalizeProducts(raw)
 }
 
 export async function getCategories() {
@@ -353,7 +374,9 @@ export async function getAttributes() {
 }
 
 export async function getLiveProducts() {
-  return normalizeProducts(await request("/admin/products", { params: { isActive: true } }))
+  const raw = await request("/admin/products", { params: { isActive: true } })
+  console.log("[ADMIN_LIVE_PRODUCTS]", redactDiagnosticData(raw))
+  return normalizeProducts(raw)
 }
 
 export async function getProduct(id) {

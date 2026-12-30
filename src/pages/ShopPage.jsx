@@ -32,6 +32,11 @@ export default function ShopPage() {
     normalizeCategory(typeof product.category === "object" ? product.category?.slug : product.category) === normalizeCategory(slug)
   )).length
   const categorySlugOf = (product) => typeof product.category === "object" ? product.category?.slug : product.category
+  const displayProducts = visibleProducts.map((product) => ({
+    ...product,
+    categoryTitle: product.categoryTitle || categories.find((item) => item.slug === categorySlugOf(product))?.title,
+  }))
+  console.log("[ShopPage Products]", displayProducts)
 
   return <main className="bg-[#F8FAFC]">
     <section className="bg-[#0B1526] text-white"><div className="mx-auto max-w-[1280px] px-3 py-12 sm:px-6 lg:px-8"><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F5C518]">EXPLORE THE COLLECTION</p><h1 className="mt-3 text-4xl font-semibold leading-tight tracking-[-0.025em] sm:text-5xl">{category?.title || "Shop all"}</h1><p className="mt-3 text-sm font-normal leading-relaxed text-slate-300">{category?.tagline || "Good things for the everyday."}</p></div></section>
@@ -52,7 +57,7 @@ export default function ShopPage() {
           </label>
         </div>
       </div>
-      {visibleProducts.length ? <div className="mt-8 grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">{visibleProducts.map((product) => <ProductCard key={product.slug || product.id} product={{ ...product, categoryTitle: product.categoryTitle || categories.find((item) => item.slug === categorySlugOf(product))?.title }} />)}</div> : <div className="mt-10 rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center"><h2 className="text-2xl font-semibold tracking-[-0.02em]">No products available yet.</h2><p className="mt-2 text-sm leading-relaxed text-slate-500">Catalog data is not available yet.</p>{normalizedCategory && <Link to="/shop" className="mt-5 inline-flex rounded-lg bg-[#2563EB] px-5 py-3 text-sm font-medium text-white">Browse all products</Link>}</div>}
+      {displayProducts.length ? <div className="mt-8 grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">{displayProducts.map((product) => <ProductCard key={product.slug || product.id} product={product} />)}</div> : <div className="mt-10 rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center"><h2 className="text-2xl font-semibold tracking-[-0.02em]">No products available yet.</h2><p className="mt-2 text-sm leading-relaxed text-slate-500">Catalog data is not available yet.</p>{normalizedCategory && <Link to="/shop" className="mt-5 inline-flex rounded-lg bg-[#2563EB] px-5 py-3 text-sm font-medium text-white">Browse all products</Link>}</div>}
     </section>
   </main>
 }

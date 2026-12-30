@@ -176,6 +176,10 @@ function ShowcasePanel({ categories, isInteractive, panelRef, products }) {
       {products.length > 0 ? (
         <div className="grid grid-cols-2 gap-2">
           {products.map((product) => {
+            const productId = product.productId ?? product.id ?? product._id
+            const productUrl = productId == null || String(productId).trim() === ""
+              ? "/shop"
+              : `/product/${encodeURIComponent(productId)}`
             const categorySlug = typeof product.category === "object" ? product.category?.slug : product.category
             const categoryTitle = product.categoryTitle
               || categories.find((category) => category.slug === categorySlug)?.title
@@ -191,8 +195,8 @@ function ShowcasePanel({ categories, isInteractive, panelRef, products }) {
 
             return (
               <Link
-                key={product.slug}
-                to={`/product/${product.id}`}
+                key={productId ?? product.slug}
+                to={productUrl}
                 aria-label={`${product.name}, ${price}`}
                 className="group flex min-w-0 items-center gap-2.5 rounded-xl overflow-hidden border border-white/10 bg-[#101D33]/90 p-1.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F5C518] hover:bg-[#13233D] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5C518]"
               >
@@ -240,6 +244,7 @@ export default function Hero() {
   isDesktopRef.current = isDesktop
 
   const showcaseProducts = useMemo(() => products.slice(0, 4), [products])
+  console.log("[Hero Featured]", showcaseProducts)
 
   useEffect(() => {
     const query = window.matchMedia("(min-width: 1024px)")

@@ -14,6 +14,10 @@ export default function HomePage() {
   const categoryTitle = (product) => categories.find((category) => (
     category.slug === (typeof product.category === "object" ? product.category?.slug : product.category)
   ))?.title || product.categoryTitle
+  console.log("[HomePage Featured]", shortlist.map((product) => ({
+    ...product,
+    categoryTitle: categoryTitle(product),
+  })))
 
   return <main>
     <Hero />
