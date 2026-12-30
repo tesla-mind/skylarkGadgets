@@ -16,9 +16,12 @@ import {
   getCategories,
   getProduct,
   getProducts,
+  createProduct,
+  replaceProduct,
   saveProduct,
   setProductStatus,
   uploadImage,
+  validateProductImages,
 } from "../../utils/admin/api.js"
 import { formatNaira } from "../../utils/admin/constants.js"
 import { CSV_HEADERS, createCsvTemplate, parseCsv } from "../../utils/admin/csv.js"
@@ -31,8 +34,11 @@ const PAGE_SIZE = 5
 function emptyForm() {
   return {
     name: "",
+    brandId: "",
+    categoryIds: [],
+    variants: [{ sku: "", price: "", attributes: [] }],
+    // Kept as preview-only values; the submit payload is explicitly whitelisted.
     category: "",
-    condition: "",
     price: "",
     specs: [],
     description: "",
@@ -41,38 +47,56 @@ function emptyForm() {
   }
 }
 
-function productSpecs(value) {
-  if (!Array.isArray(value)) return []
-  return value.map((spec) => {
-    if (typeof spec === "string") {
-      const separator = spec.indexOf(":")
-      return separator < 0
-        ? { label: "", value: spec.trim() }
-        : { label: spec.slice(0, separator).trim(), value: spec.slice(separator + 1).trim() }
-    }
-    return {
-      label: String(spec?.label || spec?.key || "").trim(),
-      value: String(spec?.value || spec?.text || "").trim(),
-    }
-  }).filter((spec) => spec.label || spec.value)
-}
-
-function formFromProduct(product) {
+function formFromProduct(product, categories) {
   const images = Array.isArray(product.images)
     ? product.images.map((image) => typeof image === "string"
       ? image
       : image.url || image.secureUrl || image.secure_url || image.imageUrl || "")
       .filter(Boolean).slice(0, 4)
     : [product.image || product.imageUrl].filter((image) => typeof image === "string" && image).slice(0, 4)
+  const productCategory = product.category && typeof product.category === "object"
+    ? product.category
+    : null
+  const productCategories = Array.isArray(product.categories) ? product.categories : []
+  const categoryIds = (Array.isArray(product.categoryIds) ? product.categoryIds : productCategories)
+    .map((category) => typeof category === "object"
+      ? category?.categoryId ?? category?.id ?? category?._id
+      : category)
+    .filter((id) => id != null)
+    .map(String)
+  const categoryId = product.categoryId
+    ?? productCategory?.categoryId
+    ?? productCategory?.id
+    ?? productCategory?._id
+  const categorySlug = productCategory?.slug
+    || (typeof product.category === "string" ? product.category : "")
+  const selectedCategory = categories.find((category) =>
+    (categoryId != null && String(category.id) === String(categoryId))
+    || (categorySlug && category.slug === categorySlug))
+  const selectedCategoryIds = categoryIds.length
+    ? categoryIds
+    : selectedCategory?.backendId != null ? [String(selectedCategory.backendId)] : []
+  const variants = Array.isArray(product.variants) && product.variants.length
+    ? product.variants.map((variant) => ({
+      sku: String(variant.sku || ""),
+      price: variant.price == null ? "" : String(variant.price),
+      attributes: Array.isArray(variant.attributes) ? variant.attributes.map((attribute) => ({
+        attributeId: String(attribute.attributeId ?? attribute.id ?? ""),
+        optionId: attribute.optionId == null ? "" : String(attribute.optionId),
+        customValue: String(attribute.customValue || ""),
+      })) : [],
+    }))
+    : [{ sku: "", price: product.price == null ? "" : String(product.price), attributes: [] }]
+  const productBrand = product.brand && typeof product.brand === "object" ? product.brand : null
 
   return {
     name: product.name || "",
-    category: typeof product.category === "object"
-      ? product.category.slug || product.category.id || product.category._id || ""
-      : product.category || "",
-    condition: product.condition || "",
-    price: product.price == null ? "" : String(product.price),
-    specs: productSpecs(product.specs),
+    brandId: String(product.brandId ?? productBrand?.brandId ?? productBrand?.id ?? ""),
+    categoryIds: selectedCategoryIds,
+    variants,
+    category: selectedCategory?.id || selectedCategoryIds[0] || "",
+    price: variants[0]?.price || "",
+    specs: [],
     description: product.description || "",
     images,
     isActive: Boolean(product.isActive),
@@ -130,6 +154,7 @@ function csvProductPreview(row, rowNumber, categories) {
 
   if (!name) errors.push("Product name is required.")
   if (!category) errors.push("Choose a valid category.")
+  if (category && !category.backendId) errors.push("The selected category has no backend ID.")
   if (!condition) errors.push("Choose a condition.")
   if (priceValue && (!Number.isFinite(price) || price < 0)) errors.push("Price must be a non-negative number.")
   if (images.length > 4) errors.push("Add no more than 4 images.")
@@ -140,7 +165,7 @@ function csvProductPreview(row, rowNumber, categories) {
   return {
     rowNumber,
     name,
-    categoryId: category?.id || category?._id || "",
+    categoryId: category?.backendId || "",
     category: category?.title || categoryValue || "—",
     condition: condition || conditionValue || "—",
     imageCount: images.length,
@@ -173,7 +198,53 @@ function ProductStatus({ isActive }) {
 
 function canPublishProduct(product) {
   const images = product.images?.length || (product.image ? 1 : 0)
-  return Boolean(product.name?.trim() && product.category && product.condition && images >= 1 && images <= 4)
+  return Boolean(product.name?.trim() && (product.categoryIds?.length || product.category) && images >= 1 && images <= 4)
+}
+
+function isActiveCategory(category) {
+  return String(category.isActive ?? category.active ?? "").toLowerCase() === "true"
+    || String(category.status || "").toUpperCase() === "ACTIVE"
+}
+
+function toPositiveInteger(value) {
+  const id = Number(value)
+  return Number.isSafeInteger(id) && id > 0 ? id : null
+}
+
+function attributeOptions(attribute) {
+  const options = attribute.options || attribute.attributeOptions || attribute.values || []
+  return Array.isArray(options) ? options : []
+}
+
+async function prepareProductImage(file) {
+  if (file.size > 3 * 1024 * 1024) throw new Error(`"${file.name}" exceeds the 3 MB image limit.`)
+  if (typeof createImageBitmap !== "function") {
+    throw new Error("Image dimension validation is not supported in this browser.")
+  }
+  const bitmap = await createImageBitmap(file)
+  const { width, height } = bitmap
+  if (width > 1600 || height > 1600) {
+    bitmap.close()
+    throw new Error(`"${file.name}" exceeds 1600 × 1600 pixels.`)
+  }
+  if (file.size <= 200 * 1024 || !["image/jpeg", "image/webp"].includes(file.type)) {
+    bitmap.close()
+    return file
+  }
+
+  const canvas = document.createElement("canvas")
+  canvas.width = width
+  canvas.height = height
+  const context = canvas.getContext("2d")
+  if (!context) {
+    bitmap.close()
+    return file
+  }
+  context.drawImage(bitmap, 0, 0)
+  bitmap.close()
+  const compressed = await new Promise((resolve) => canvas.toBlob(resolve, file.type, 0.95))
+  if (!compressed || compressed.type !== file.type || compressed.size >= file.size || compressed.size > 200 * 1024) return file
+  return new File([compressed], file.name, { type: file.type, lastModified: file.lastModified })
 }
 
 export default function ProductForm({ productId, onDone }) {
@@ -184,6 +255,8 @@ export default function ProductForm({ productId, onDone }) {
   const csvRef = useRef(null)
   const [items, setItems] = useState([])
   const [categories, setCategories] = useState([])
+  const [brands, setBrands] = useState([])
+  const [attributes, setAttributes] = useState([])
   const [pendingImages, setPendingImages] = useState([])
   const pendingImagesRef = useRef(pendingImages)
   pendingImagesRef.current = pendingImages
@@ -197,12 +270,11 @@ export default function ProductForm({ productId, onDone }) {
   const [uploading, setUploading] = useState(false)
   const [success, setSuccess] = useState("")
   const [selectedImage, setSelectedImage] = useState(0)
-  const [specEditorOpen, setSpecEditorOpen] = useState(false)
-  const [specDraft, setSpecDraft] = useState({ label: "", value: "" })
   const [csvRows, setCsvRows] = useState([])
   const [csvError, setCsvError] = useState("")
   const [csvMessage, setCsvMessage] = useState("")
   const [page, setPage] = useState(1)
+  const [createdProductId, setCreatedProductId] = useState("")
   const editing = Boolean(productId)
 
   useEffect(() => () => {
@@ -218,13 +290,17 @@ export default function ProductForm({ productId, onDone }) {
       getAttributes(),
       productId ? getProduct(productId) : Promise.resolve(null),
     ])
-      .then(([products, availableCategories, , , fetchedProduct]) => {
+      .then(([products, availableCategories, availableBrands, availableAttributes, fetchedProduct]) => {
         if (!active) return
         setItems(products)
         setCategories(availableCategories)
+        setBrands(availableBrands)
+        setAttributes(availableAttributes)
         if (productId) {
           const product = fetchedProduct || products.find((item) => item.id === productId)
-          if (product) setForm(formFromProduct(product))
+          if (product) {
+            setForm(formFromProduct(product, availableCategories))
+          }
           else setPageError("Product not found in the admin catalog.")
         }
       })
@@ -246,20 +322,65 @@ export default function ProductForm({ productId, onDone }) {
   const activeCount = items.filter((product) => product.isActive).length
   const inactiveCount = items.filter((product) => !product.isActive).length
   const categoryCount = categories.length
+  const activeCategories = categories.filter(isActiveCategory)
   const selectedPhoto = form.images[selectedImage] || ""
+  const priceError = form.variants.some((variant) =>
+    variant.price.trim() === "" || !Number.isFinite(Number(variant.price)) || Number(variant.price) < 0)
   const publishReady = Boolean(
     form.images.length >= 1
     && form.images.length <= 4
-    && form.name.trim()
-    && form.category
-    && form.condition,
+    && form.name.trim().length <= 150
+    && brands.some((brand) => toPositiveInteger(brand.backendId) === toPositiveInteger(form.brandId))
+    && form.categoryIds.length > 0
+    && form.categoryIds.every((id) => activeCategories.some((category) => String(category.backendId) === id))
+    && form.variants.length > 0
+    && form.variants.every((variant) => variant.sku.trim() && variant.sku.trim().length <= 100 && variant.price !== "")
+    && !priceError,
   )
-  const priceError = form.price.trim() !== ""
-    && (!Number.isFinite(Number(form.price)) || Number(form.price) < 0)
 
   function updateField(key, value) {
     setForm((current) => ({ ...current, [key]: value }))
     setErrors((current) => ({ ...current, [key]: "" }))
+    setSuccess("")
+  }
+
+  function updateVariant(index, key, value) {
+    setForm((current) => {
+      const variants = current.variants.map((variant, variantIndex) =>
+        variantIndex === index ? { ...variant, [key]: value } : variant)
+      return { ...current, variants, ...(index === 0 && key === "price" ? { price: value } : {}) }
+    })
+    setErrors((current) => ({ ...current, variants: "" }))
+    setSuccess("")
+  }
+
+  function updateVariantAttribute(variantIndex, attributeIndex, key, value) {
+    setForm((current) => ({
+      ...current,
+      variants: current.variants.map((variant, index) => index !== variantIndex ? variant : ({
+        ...variant,
+        attributes: variant.attributes.map((attribute, rowIndex) => rowIndex !== attributeIndex
+          ? attribute
+          : {
+            ...attribute,
+            [key]: value,
+            ...(key === "optionId" ? { customValue: "" } : {}),
+            ...(key === "customValue" && attribute.optionId !== "__custom__" ? { optionId: "" } : {}),
+            ...(key === "attributeId" ? { optionId: "", customValue: "" } : {}),
+          }),
+      })),
+    }))
+    setErrors((current) => ({ ...current, variants: "" }))
+  }
+
+  function changeCategories(categoryId, checked) {
+    setForm((current) => {
+      const categoryIds = checked
+        ? [...new Set([...current.categoryIds, categoryId])]
+        : current.categoryIds.filter((id) => id !== categoryId)
+      return { ...current, categoryIds, category: categoryIds[0] || "" }
+    })
+    setErrors((current) => ({ ...current, categoryIds: "" }))
     setSuccess("")
   }
 
@@ -282,17 +403,8 @@ export default function ProductForm({ productId, onDone }) {
     setUploading(true)
     try {
       const prepared = await Promise.all(accepted.map(async (file) => {
-        if (file.size > 10 * 1024 * 1024) {
-          throw new Error(`"${file.name}" exceeds the 10 MiB image limit.`)
-        }
-        if (typeof createImageBitmap !== "function") {
-          throw new Error("Image dimension validation is not supported in this browser.")
-        }
-        const bitmap = await createImageBitmap(file)
-        const valid = bitmap.width <= 1600 && bitmap.height <= 1600
-        bitmap.close()
-        if (!valid) throw new Error(`"${file.name}" exceeds 1600 × 1600 pixels.`)
-        return { file, previewUrl: URL.createObjectURL(file) }
+        const preparedFile = await prepareProductImage(file)
+        return { file: preparedFile, previewUrl: URL.createObjectURL(preparedFile) }
       }))
       setPendingImages((current) => [...current, ...prepared])
       setForm((current) => ({
@@ -333,26 +445,65 @@ export default function ProductForm({ productId, onDone }) {
     setSelectedImage(0)
   }
 
-  function addSpecification() {
-    const label = specDraft.label.trim()
-    const value = specDraft.value.trim()
-    if (!label || !value) {
-      setErrors((current) => ({ ...current, specs: "Enter both a label and a value." }))
-      return
-    }
-    setForm((current) => ({ ...current, specs: [...current.specs, { label, value }] }))
-    setSpecDraft({ label: "", value: "" })
-    setSpecEditorOpen(false)
-    setErrors((current) => ({ ...current, specs: "" }))
-  }
-
-  function validateProduct() {
+  function validateProduct(isActive) {
     const nextErrors = {}
-    if (!form.name.trim()) nextErrors.name = "Product name is required."
-    if (!categories.some((category) => category.slug === form.category)) nextErrors.category = "Choose a category."
-    if (!form.condition.trim()) nextErrors.condition = "Enter a condition."
-    if (form.images.length < 1 || form.images.length > 4) nextErrors.images = "Add between 1 and 4 product images."
-    if (priceError) nextErrors.price = "Enter a valid non-negative price."
+    const name = form.name.trim()
+    if (!name) nextErrors.name = "Product name is required."
+    else if (name.length > 150) nextErrors.name = "Product name must be 150 characters or fewer."
+    if (!brands.some((brand) => toPositiveInteger(brand.backendId) === toPositiveInteger(form.brandId))) {
+      nextErrors.brandId = "Choose a brand."
+    }
+    const selectedCategoryIds = form.categoryIds.map(toPositiveInteger)
+    if (!selectedCategoryIds.length || selectedCategoryIds.some((id) => id == null)
+      || selectedCategoryIds.some((id) => !activeCategories.some((category) => toPositiveInteger(category.backendId) === id))) {
+      nextErrors.categoryIds = "Choose at least one active category."
+    }
+    if (!form.variants.length) nextErrors.variants = "Add at least one variant."
+    const skuValues = form.variants.map((variant) => variant.sku.trim().toLocaleLowerCase())
+    if (form.variants.some((variant) => !variant.sku.trim())) nextErrors.variants = "SKU is required for every variant."
+    else if (form.variants.some((variant) => variant.sku.trim().length > 100)) nextErrors.variants = "SKU must be 100 characters or fewer."
+    else if (new Set(skuValues).size !== skuValues.length) nextErrors.variants = "Variant SKUs must be unique."
+    else if (form.variants.some((variant) => {
+      const value = variant.price.trim()
+      return value === "" || !Number.isFinite(Number(value)) || Number(value) < 0
+    })) nextErrors.variants = "Enter a finite, non-negative price for every variant."
+    else if (form.variants.some((variant) => {
+      const attributeIds = variant.attributes
+        .map((attribute) => toPositiveInteger(attribute.attributeId))
+        .filter((id) => id != null)
+      return new Set(attributeIds).size !== attributeIds.length
+    })) nextErrors.variants = "Choose each attribute only once per variant."
+    else if (form.variants.some((variant) => variant.attributes.some((attribute) => {
+        const selectedAttribute = attributes.find((available) => toPositiveInteger(available.backendId) === toPositiveInteger(attribute.attributeId))
+        const optionId = attribute.optionId === "__custom__" ? "" : attribute.optionId
+        const hasOption = Boolean(optionId)
+        const customValue = attribute.customValue.trim()
+        const customSelected = attribute.optionId === "__custom__" || customValue !== ""
+        if (!selectedAttribute || (hasOption && customSelected) || (!hasOption && !customSelected)) return true
+        if (customSelected && (!customValue || customValue.length > 100)) return true
+        if (hasOption && !attributeOptions(selectedAttribute).some((option) =>
+          toPositiveInteger(option.optionId ?? option.id ?? option._id) === toPositiveInteger(optionId))) return true
+        return false
+      }))) nextErrors.variants = "Complete each attribute row using an option or a custom value (up to 100 characters)."
+    const existingSkus = items
+      .filter((product) => String(product.backendId || product.id) !== String(productId || ""))
+      .flatMap((product) => Array.isArray(product.variants) ? product.variants : [])
+      .map((variant) => String(variant.sku || "").trim().toLocaleLowerCase())
+    if (skuValues.some((sku) => sku && existingSkus.includes(sku))) {
+      nextErrors.variants = "SKU must be unique across products."
+    }
+    if (!editing) {
+      try {
+        validateProductImages(pendingImages.map((image) => image.file))
+        if (pendingImages.length !== form.images.length) {
+          nextErrors.images = "Every product image must be ready to upload."
+        }
+      } catch (error) {
+        nextErrors.images = error.message
+      }
+    } else if (isActive && (form.images.length < 1 || form.images.length > 4)) {
+      nextErrors.images = "Add between 1 and 4 product images before activating."
+    }
     setErrors(nextErrors)
     return Object.keys(nextErrors).length === 0
   }
@@ -361,60 +512,75 @@ export default function ProductForm({ productId, onDone }) {
     setPageError("")
     setSuccess("")
     if (isActive && !form.isActive) return
-    if (isActive && !validateProduct()) return
-    if (priceError) {
-      setErrors((current) => ({ ...current, price: "Enter a valid non-negative price." }))
-      return
-    }
+    const isCreationRetry = Boolean(!editing && createdProductId)
+    if (!isCreationRetry && !validateProduct(isActive)) return
 
-    const slug = uniqueSlug(form.name, items, productId)
     const preparedImages = form.images.slice(0, 4)
-    const hasPendingUploads = preparedImages.some((image) =>
-      pendingImages.some((pending) => pending.previewUrl === image))
     const payload = {
-      ...(productId ? { id: productId } : {}),
       name: form.name.trim(),
-      slug,
-      condition: form.condition,
-      price: form.price === "" ? null : Number(form.price),
-      specs: form.specs.map(({ label, value }) => ({ label: label.trim(), value: value.trim() })),
-      description: form.description.trim(),
-      isActive: Boolean(isActive && !hasPendingUploads),
+      description: form.description.trim() || null,
+      brandId: toPositiveInteger(form.brandId),
+      categoryIds: form.categoryIds.map(toPositiveInteger),
+      variants: form.variants.map((variant) => ({
+        sku: variant.sku.trim(),
+        price: Number(variant.price),
+        attributes: variant.attributes.filter((attribute) => attribute.attributeId).map((attribute) => ({
+          attributeId: toPositiveInteger(attribute.attributeId),
+          ...(attribute.optionId && attribute.optionId !== "__custom__"
+            ? { optionId: toPositiveInteger(attribute.optionId) }
+            : { customValue: attribute.customValue.trim() }),
+        })),
+      })),
     }
 
     setBusy(true)
     try {
-      const selectedCategory = categories.find((category) => category.slug === form.category)
-      const categoryId = selectedCategory?.id || selectedCategory?._id
-      if (!categoryId) throw new Error("The selected category is missing its backend id.")
-      const saved = await saveProduct(payload, { categoryId })
-      const savedProductId = saved?.id || saved?._id || saved?.product?.id || productId
-      if (!savedProductId) throw new Error("The product response did not include an id.")
-      for (const [index, image] of preparedImages.entries()) {
-        const pending = pendingImages.find((item) => item.previewUrl === image)
-        if (!pending) continue
-        const uploadedUrl = await uploadImage(savedProductId, pending.file, {
-          altText: form.name.trim(),
-          isPrimary: index === 0,
-          sortOrder: index,
-        })
+      let savedId = editing ? productId : createdProductId
+      if (editing) {
+        const saved = await replaceProduct(productId, payload)
+        savedId = saved.backendId || saved.id
+        for (const [index, image] of preparedImages.entries()) {
+          const pending = pendingImages.find((item) => item.previewUrl === image)
+          if (!pending) continue
+          const uploadedUrl = await uploadImage(savedId, pending.file, {
+            altText: form.name.trim(),
+            isPrimary: index === 0,
+            sortOrder: index,
+          })
+          setForm((current) => ({
+            ...current,
+            images: current.images.map((currentImage) => currentImage === image ? uploadedUrl : currentImage),
+          }))
+          setPendingImages((current) => current.filter((item) => item !== pending))
+          URL.revokeObjectURL(pending.previewUrl)
+        }
+      } else if (!isCreationRetry) {
+        const imageFiles = preparedImages.map((image) =>
+          pendingImages.find((pending) => pending.previewUrl === image)?.file).filter(Boolean)
+        const created = await createProduct(payload, imageFiles)
+        savedId = created.productId || created.backendId || created.id
+        setCreatedProductId(String(savedId))
         setForm((current) => ({
           ...current,
-          images: current.images.map((currentImage) => currentImage === image ? uploadedUrl : currentImage),
+          images: Array.isArray(created.images) ? created.images : [],
         }))
-        setPendingImages((current) => current.filter((item) => item !== pending))
-        URL.revokeObjectURL(pending.previewUrl)
+        pendingImages.forEach((image) => URL.revokeObjectURL(image.previewUrl))
+        setPendingImages([])
+        setSelectedImage(0)
       }
-      if (isActive && hasPendingUploads) await setProductStatus(savedProductId, true)
+
+      if (isActive && form.isActive) await setProductStatus(savedId, true)
+      else if (editing) await setProductStatus(savedId, false)
       setItems(await getProducts())
       setSuccess(isActive ? "Product activated." : "Product saved as inactive.")
       if (editing) {
         onDone?.()
-      } else if (isActive) {
+      } else {
         setForm(emptyForm())
         pendingImages.forEach((image) => URL.revokeObjectURL(image.previewUrl))
         setPendingImages([])
         setSelectedImage(0)
+        setCreatedProductId("")
       }
     } catch (error) {
       setPageError(error.message || "Could not save this product.")
@@ -488,11 +654,11 @@ export default function ProductForm({ productId, onDone }) {
   async function toggleProduct(product) {
     setPageError("")
     if (!product.isActive && !canPublishProduct(product)) {
-      setPageError("Complete the product name, category, condition, and add 1–4 photos before activating.")
+      setPageError("Complete the product name, brand, categories, and variants, and add 1–4 photos before activating.")
       return
     }
     try {
-      await setProductStatus(product.id, !product.isActive)
+      await setProductStatus(product.backendId, !product.isActive)
       setItems(await getProducts())
     } catch (error) {
       setPageError(error.message || "Could not update product status.")
@@ -536,7 +702,7 @@ export default function ProductForm({ productId, onDone }) {
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2">
         <div role="tablist" aria-label="Product entry mode" className="grid w-full grid-cols-2 gap-1 sm:w-auto">
           <button type="button" role="tab" aria-selected={mode === "single"} onClick={() => setMode("single")} className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${mode === "single" ? "bg-[#1456F0] text-white" : "text-slate-600 hover:bg-slate-50"}`}>Single Product</button>
-          <button type="button" role="tab" aria-selected={mode === "bulk"} onClick={() => setMode("bulk")} className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${mode === "bulk" ? "bg-[#1456F0] text-white" : "text-slate-600 hover:bg-slate-50"}`}>Bulk Upload CSV</button>
+      
         </div>
         <button type="button" onClick={saveCsvTemplate} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:w-auto">
           <FiDownload aria-hidden /> Template
@@ -570,8 +736,8 @@ export default function ProductForm({ productId, onDone }) {
                       <div key={`${image.slice(0, 40)}-${index}`} className="group relative aspect-square overflow-hidden rounded-lg border border-slate-200 bg-white">
                         <img src={image} alt={`${form.name || "Product"} photo ${index + 1}`} className="h-full w-full object-contain" />
                         {index === 0
-                          ? <span className="absolute bottom-2 left-2 rounded-md bg-[#1456F0] px-2 py-1 text-[10px] font-bold text-white">Cover</span>
-                          : <button type="button" onClick={() => setCover(index)} className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-white/95 px-2 py-1 text-[10px] font-semibold text-slate-700 shadow-sm hover:text-[#1456F0]">Set Cover</button>}
+                          ? <span className="absolute bottom-2 left-2 rounded-md bg-[#1456F0] px-2 py-1 text-[10px] font-bold text-white">Primary</span>
+                          : <button type="button" onClick={() => setCover(index)} className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-white/95 px-2 py-1 text-[10px] font-semibold text-slate-700 shadow-sm hover:text-[#1456F0]">Set Primary</button>}
                         <button type="button" onClick={() => removeImage(index)} aria-label={`Remove product photo ${index + 1}`} className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full border border-slate-200 bg-white/95 text-slate-600 shadow-sm hover:text-rose-600">
                           <FiX aria-hidden />
                         </button>
@@ -591,67 +757,107 @@ export default function ProductForm({ productId, onDone }) {
                     )}
                   </div>
                   <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" aria-label="Add product images" onChange={(event) => { handleImageFiles(event.target.files); event.target.value = "" }} />
-                  <p className="mt-2 text-xs text-slate-500">JPG, PNG, or WEBP · Up to 4 images per product</p>
+                  <p className="mt-2 text-xs text-slate-500">JPG, PNG, or WEBP · Up to 4 images · Max 3 MB and 1600 × 1600 each · High-quality compression targets about 200 KB when feasible</p>
                   {imageError && <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{imageError}</p>}
                   {errors.images && <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{errors.images}</p>}
                 </section>
 
                 <div>
                   <label htmlFor="admin-name" className="text-sm font-semibold">Product Name <span className="text-rose-600">*</span></label>
-                  <input id="admin-name" required value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="Enter product name" className={INPUT} />
+                  <input id="admin-name" required maxLength={150} value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="Enter product name" className={INPUT} />
                   {errors.name && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.name}</p>}
                   {form.name.trim() && <p className="mt-1 text-xs text-slate-500">Slug: {uniqueSlug(form.name, items, productId)}</p>}
                 </div>
 
-                <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="admin-category" className="text-sm font-semibold">Category <span className="text-rose-600">*</span></label>
-                    <select id="admin-category" required value={form.category} onChange={(event) => updateField("category", event.target.value)} className={INPUT}>
-                      <option value="">Select category...</option>
-                      {categories.map((category) => <option key={category.slug} value={category.slug}>{category.title}</option>)}
-                    </select>
-                    {!categories.length && <p className="mt-1 text-xs text-slate-500">Data not available yet.</p>}
-                    {errors.category && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.category}</p>}
-                  </div>
-                  <div>
-                    <label htmlFor="admin-condition" className="text-sm font-semibold">Condition <span className="text-rose-600">*</span></label>
-                    <input id="admin-condition" required value={form.condition} onChange={(event) => updateField("condition", event.target.value)} placeholder="Enter condition" className={INPUT} />
-                    {errors.condition && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.condition}</p>}
-                  </div>
+                <div>
+                  <label htmlFor="admin-brand" className="text-sm font-semibold">Brand <span className="text-rose-600">*</span></label>
+                  <select id="admin-brand" required value={form.brandId} onChange={(event) => updateField("brandId", event.target.value)} className={INPUT}>
+                    <option value="">Select brand...</option>
+                    {brands.filter((brand) => toPositiveInteger(brand.backendId)).map((brand) => (
+                      <option key={brand.key} value={brand.backendId}>{brand.name || brand.title}</option>
+                    ))}
+                  </select>
+                  {!brands.length && <p className="mt-1 text-xs text-slate-500">No brands are available.</p>}
+                  {errors.brandId && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.brandId}</p>}
                 </div>
 
-                <div>
-                  <label htmlFor="admin-price" className="text-sm font-semibold">Price (₦)</label>
-                  <input id="admin-price" type="number" min="0" step="any" value={form.price} onChange={(event) => updateField("price", event.target.value)} placeholder="Optional" className={INPUT} />
-                  {errors.price && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.price}</p>}
-                </div>
+                <fieldset>
+                  <legend className="text-sm font-semibold">Categories <span className="text-rose-600">*</span></legend>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {activeCategories.filter((category) => toPositiveInteger(category.backendId)).map((category) => {
+                      const categoryId = String(category.backendId)
+                      return (
+                        <label key={category.key} className="flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm text-slate-700">
+                          <input type="checkbox" checked={form.categoryIds.includes(categoryId)} onChange={(event) => changeCategories(categoryId, event.target.checked)} className="h-4 w-4 accent-[#1456F0]" />
+                          <span>{category.name || category.title}</span>
+                        </label>
+                      )
+                    })}
+                    {!activeCategories.length && <p className="text-xs text-slate-500">No active categories are available.</p>}
+                  </div>
+                  {errors.categoryIds && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.categoryIds}</p>}
+                </fieldset>
 
                 <section>
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <h3 className="text-sm font-semibold">Specifications</h3>
-                    <span className="text-xs text-slate-500">(Optional)</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold">Initial Variants <span className="text-rose-600">*</span></h3>
+                    <button type="button" onClick={() => setForm((current) => ({ ...current, variants: [...current.variants, { sku: "", price: "", attributes: [] }] }))} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-dashed border-slate-300 px-3 text-xs font-semibold text-slate-600 hover:border-blue-400 hover:text-blue-700"><FiPlus aria-hidden />Add variant</button>
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">Leave blank for items without specs (e.g., audio)</p>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    {form.specs.map((spec, index) => (
-                      <span key={`${spec.label}-${spec.value}-${index}`} className="inline-flex max-w-full items-center gap-1 rounded-full border border-slate-200 bg-slate-50 py-1 pl-3 pr-1 text-xs text-slate-700">
-                        <span className="truncate">{spec.label}: {spec.value}</span>
-                        <button type="button" onClick={() => updateField("specs", form.specs.filter((_, specIndex) => specIndex !== index))} aria-label={`Remove ${spec.label} specification`} className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-white hover:text-rose-600"><FiX aria-hidden /></button>
-                      </span>
+                  <div className="mt-3 space-y-3">
+                    {form.variants.map((variant, variantIndex) => (
+                      <fieldset key={`variant-${variantIndex}`} className="space-y-3 rounded-lg border border-slate-200 p-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <legend className="text-xs font-semibold text-slate-600">Variant {variantIndex + 1}</legend>
+                          {form.variants.length > 1 && <button type="button" onClick={() => setForm((current) => ({ ...current, variants: current.variants.filter((_, index) => index !== variantIndex), ...(variantIndex === 0 ? { price: current.variants[1]?.price || "" } : {}) }))} className="text-xs font-semibold text-rose-600">Remove</button>}
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <label htmlFor={`variant-${variantIndex}-sku`} className="text-xs font-semibold">Item Code / Variant ID <span className="text-rose-600">*</span></label>
+                            <input id={`variant-${variantIndex}-sku`} required maxLength={100} value={variant.sku} onChange={(event) => updateVariant(variantIndex, "sku", event.target.value)} placeholder="Enter unique item code" className={INPUT} />
+                            <p className="mt-1 text-xs text-slate-500">A unique internal code for identifying this product variant.</p>
+                          </div>
+                          <div>
+                            <label htmlFor={`variant-${variantIndex}-price`} className="text-xs font-semibold">Price <span className="text-rose-600">*</span></label>
+                            <input id={`variant-${variantIndex}-price`} required type="number" min="0" step="any" value={variant.price} onChange={(event) => updateVariant(variantIndex, "price", event.target.value)} placeholder="0.00" className={INPUT} />
+                          </div>
+                        </div>
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-semibold">Attributes <span className="font-normal text-slate-500">(Optional)</span></p>
+                            <button type="button" onClick={() => setForm((current) => ({ ...current, variants: current.variants.map((item, index) => index === variantIndex ? { ...item, attributes: [...item.attributes, { attributeId: "", optionId: "", customValue: "" }] } : item) }))} className="text-xs font-semibold text-blue-700">Add attribute</button>
+                          </div>
+                          {variant.attributes.map((attribute, attributeIndex) => {
+                            const selectedAttribute = attributes.find((item) => String(item.backendId) === attribute.attributeId)
+                            const options = attributeOptions(selectedAttribute || {}).filter((option) =>
+                              toPositiveInteger(option.optionId ?? option.id ?? option._id))
+                            return (
+                              <div key={`variant-${variantIndex}-attribute-${attributeIndex}`} className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                                <select aria-label={`Variant ${variantIndex + 1} attribute`} value={attribute.attributeId} onChange={(event) => updateVariantAttribute(variantIndex, attributeIndex, "attributeId", event.target.value)} className={INPUT}>
+                                  <option value="">Select attribute...</option>
+                                  {attributes.filter((item) => toPositiveInteger(item.backendId)).map((item) => <option key={item.key} value={item.backendId}>{item.name || item.title}</option>)}
+                                </select>
+                                {options.length > 0 && (
+                                  <select aria-label={`Variant ${variantIndex + 1} attribute option`} value={attribute.optionId} onChange={(event) => updateVariantAttribute(variantIndex, attributeIndex, "optionId", event.target.value)} className={INPUT}>
+                                    <option value="">Select option...</option>
+                                    {options.map((option, optionIndex) => {
+                                      const optionId = option.optionId ?? option.id ?? option._id
+                                      return <option key={String(optionId ?? `option-${optionIndex}`)} value={optionId ?? ""}>{option.name || option.label || option.value}</option>
+                                    })}
+                                    <option value="__custom__">Custom value</option>
+                                  </select>
+                                )}
+                                {(options.length === 0 || attribute.optionId === "__custom__") && (
+                                  <input aria-label={`Variant ${variantIndex + 1} custom attribute value`} maxLength={100} value={attribute.customValue} onChange={(event) => updateVariantAttribute(variantIndex, attributeIndex, "customValue", event.target.value)} placeholder="Custom value (max 100 characters)" className={INPUT} />
+                                )}
+                                <button type="button" onClick={() => setForm((current) => ({ ...current, variants: current.variants.map((item, index) => index === variantIndex ? { ...item, attributes: item.attributes.filter((_, rowIndex) => rowIndex !== attributeIndex) } : item) }))} aria-label={`Remove variant ${variantIndex + 1} attribute`} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50">Remove</button>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </fieldset>
                     ))}
-                    {!specEditorOpen && (
-                      <button type="button" onClick={() => setSpecEditorOpen(true)} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-dashed border-slate-300 px-3 text-xs font-semibold text-slate-600 hover:border-blue-400 hover:text-blue-700"><FiPlus aria-hidden />Add spec</button>
-                    )}
                   </div>
-                  {specEditorOpen && (
-                    <div className="mt-3 grid gap-2 rounded-lg border border-dashed border-slate-300 p-3 sm:grid-cols-[1fr_1fr_auto_auto]">
-                      <input aria-label="Specification label" value={specDraft.label} onChange={(event) => setSpecDraft((current) => ({ ...current, label: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addSpecification() } }} placeholder="Label" className="min-h-9 min-w-0 rounded-md border border-slate-200 px-2.5 text-sm outline-none focus:border-blue-500" />
-                      <input aria-label="Specification value" value={specDraft.value} onChange={(event) => setSpecDraft((current) => ({ ...current, value: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addSpecification() } }} placeholder="Value" className="min-h-9 min-w-0 rounded-md border border-slate-200 px-2.5 text-sm outline-none focus:border-blue-500" />
-                      <button type="button" onClick={addSpecification} className="min-h-9 rounded-md bg-[#1456F0] px-3 text-xs font-semibold text-white hover:bg-blue-700">Add</button>
-                      <button type="button" onClick={() => { setSpecEditorOpen(false); setSpecDraft({ label: "", value: "" }); setErrors((current) => ({ ...current, specs: "" })) }} className="min-h-9 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
-                    </div>
-                  )}
-                  {errors.specs && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.specs}</p>}
+                  {errors.variants && <p role="alert" className="mt-2 text-xs text-rose-600">{errors.variants}</p>}
                 </section>
 
                 <div>
@@ -668,7 +874,7 @@ export default function ProductForm({ productId, onDone }) {
                   <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 sm:grid-cols-[112px_minmax(0,1fr)]">
                     <ProductPhoto src={selectedPhoto} alt={form.name ? `${form.name} preview` : "Product photo preview"} className="aspect-square rounded-md border border-slate-100" />
                     <div className="min-w-0 py-1">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{categories.find((item) => item.slug === form.category)?.title || "CATEGORY"}</p>
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{categories.find((item) => item.id === form.category)?.title || "CATEGORY"}</p>
                       <p className="mt-1 break-words text-sm font-bold text-slate-900">{form.name || "Data not available yet."}</p>
                       <p className="mt-1 text-sm font-bold tabular-nums">{form.price.trim() ? formatNaira(Number(form.price)) : "—"}</p>
                       {form.specs.length > 0 && (
@@ -735,7 +941,7 @@ export default function ProductForm({ productId, onDone }) {
                     </thead>
                     <tbody>
                       {visibleItems.map((product) => (
-                        <tr key={product.id} className="border-b border-slate-100 last:border-0">
+                        <tr key={product.key} className="border-b border-slate-100 last:border-0">
                           <td className="py-3 pr-3">
                             <div className="flex min-w-0 items-center gap-3">
                               <ProductPhoto src={product.images?.[0] || product.image || product.imageUrl} alt="" className="h-10 w-10 rounded-md border border-slate-200" />
@@ -749,8 +955,8 @@ export default function ProductForm({ productId, onDone }) {
                           <td className="px-3 py-3"><ProductStatus isActive={product.isActive} /></td>
                           <td className="px-3 py-3">
                             <div className="flex justify-end gap-1">
-                              <button type="button" onClick={() => navigate(`/admin/products/${encodeURIComponent(product.id)}/edit`)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">Edit</button>
-                              <button type="button" disabled={!product.isActive && !canPublishProduct(product)} title={!product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before activating." : undefined} onClick={() => toggleProduct(product)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
+                              <button type="button" disabled={!product.backendId} onClick={() => navigate(`/admin/products/${encodeURIComponent(product.backendId)}/edit`)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40">Edit</button>
+                              <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before activating." : undefined} onClick={() => toggleProduct(product)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
                             </div>
                           </td>
                         </tr>
@@ -760,14 +966,14 @@ export default function ProductForm({ productId, onDone }) {
                 </div>
                 <div className="mt-3 divide-y divide-slate-100 lg:hidden">
                   {visibleItems.map((product) => (
-                    <article key={product.id} className="flex min-w-0 gap-3 py-3">
+                    <article key={product.key} className="flex min-w-0 gap-3 py-3">
                       <ProductPhoto src={product.images?.[0] || product.image || product.imageUrl} alt="" className="h-14 w-14 shrink-0 rounded-md border border-slate-200" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2"><p className="break-words text-sm font-semibold">{product.name || "Data not available yet."}</p><ProductStatus isActive={product.isActive} /></div>
                         <p className="mt-1 truncate text-xs text-slate-500">{categories.find((item) => item.slug === product.category)?.title || product.category || "—"} · {product.condition || "—"} · {formatNaira(product.price)}</p>
                         <div className="mt-2 flex flex-wrap gap-3">
-                          <button type="button" onClick={() => navigate(`/admin/products/${encodeURIComponent(product.id)}/edit`)} className="text-xs font-semibold text-blue-700">Edit</button>
-                          <button type="button" disabled={!product.isActive && !canPublishProduct(product)} title={!product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before activating." : undefined} onClick={() => toggleProduct(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
+                          <button type="button" disabled={!product.backendId} onClick={() => navigate(`/admin/products/${encodeURIComponent(product.backendId)}/edit`)} className="text-xs font-semibold text-blue-700 disabled:cursor-not-allowed disabled:opacity-40">Edit</button>
+                          <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before activating." : undefined} onClick={() => toggleProduct(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
                         </div>
                       </div>
                     </article>

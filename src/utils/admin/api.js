@@ -58,6 +58,31 @@ function describeResponseShape(response) {
   return response === null ? "null" : typeof response
 }
 
+function redactDiagnosticData(value) {
+  if (Array.isArray(value)) return value.map(redactDiagnosticData)
+  if (!value || typeof value !== "object") return value
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [
+    key,
+    /secret|token|authorization|signature|api.?key/i.test(key)
+      ? "[redacted]"
+      : redactDiagnosticData(entry),
+  ]))
+}
+
+function messageFromErrorValue(value) {
+  if (typeof value === "string") return value.trim()
+  if (Array.isArray(value)) {
+    return value.map(messageFromErrorValue).filter(Boolean).join("; ")
+  }
+  if (!value || typeof value !== "object") return ""
+
+  for (const key of ["message", "msg", "error", "errors", "validationErrors", "details"]) {
+    const message = messageFromErrorValue(value[key])
+    if (message) return message
+  }
+  return ""
+}
+
 function getRootCause(error) {
   let cause = error
   while (cause?.cause && cause.cause !== cause) cause = cause.cause
@@ -85,9 +110,9 @@ async function request(path, config = {}) {
   } catch (error) {
     if (error.response?.status === 401 && !isLogin) {
       clearSession(true)
-      throw new Error("Session expired. Please sign in again.", { cause: error })
     }
-    throw new Error(error.response?.data?.message || error.message || "Request failed.", { cause: error })
+    const message = messageFromErrorValue(error.response?.data) || error.message || "Request failed."
+    throw new Error(message, { cause: error })
   }
 }
 
@@ -175,47 +200,160 @@ function asList(data) {
   return Array.isArray(list) ? list : []
 }
 
-function normalizeProduct(product) {
+function backendIdValue(record, prefix) {
+  const field = `${prefix}Id`
+  return [record?.[field], record?.id, record?._id]
+    .find((value) => value != null && String(value).trim() !== "")
+}
+
+function normalizeBackendId(record, prefix) {
+  const value = backendIdValue(record, prefix)
+  return value == null ? "" : String(value).trim()
+}
+
+function normalizeProduct(product, index = 0) {
+  const id = normalizeBackendId(product, "product")
+  const categoryRecord = product.category && typeof product.category === "object"
+    ? product.category
+    : null
+  const categoryId = backendIdValue(categoryRecord, "category") ?? product.categoryId
   const images = Array.isArray(product.images)
     ? product.images.map((image) => typeof image === "string"
       ? image
       : image.url || image.secureUrl || image.secure_url || image.imageUrl || "")
       .filter(Boolean)
     : []
-  const category = product.category && typeof product.category === "object"
-    ? product.category.slug || product.category.id || product.category._id || ""
+  const category = categoryRecord
+    ? categoryRecord.slug || categoryRecord.categoryId || categoryRecord.id || categoryRecord._id || ""
     : product.category || ""
+  const key = id ? `product-id-${encodeURIComponent(id)}` : `product-index-${index}`
   return {
     ...product,
-    id: product.id || product._id,
+    id: id || key,
+    backendId: id,
+    key,
     category,
+    categoryId: categoryId == null ? "" : String(categoryId).trim(),
     images,
     isActive: Boolean(product.isActive),
   }
 }
 
+function normalizeProducts(data) {
+  const seenIds = new Set()
+  const seenFallbacks = new Set()
+  return asList(data).flatMap((product, index) => {
+    if (!product || typeof product !== "object") {
+      console.warn(`Ignored invalid product entry at index ${index}.`)
+      return []
+    }
+
+    const id = normalizeBackendId(product, "product")
+    if (id && seenIds.has(id)) {
+      console.warn(`Ignored duplicate product ID at index ${index}.`)
+      return []
+    }
+    if (!id) {
+      const name = String(product.name || "").trim().toLocaleLowerCase()
+      if (!name) {
+        console.warn(`Ignored empty product entry at index ${index}.`)
+        return []
+      }
+      const category = String(product.category?.slug || product.category || "").trim().toLocaleLowerCase()
+      const fallbackIdentity = [
+        product.slug || name,
+        category,
+        product.condition || "",
+        product.price ?? "",
+      ].join("|").toLocaleLowerCase()
+      if (seenFallbacks.has(fallbackIdentity)) {
+        console.warn(`Ignored duplicate ID-less product entry at index ${index}.`)
+        return []
+      }
+      seenFallbacks.add(fallbackIdentity)
+    }
+    if (id) seenIds.add(id)
+    return [normalizeProduct(product, index)]
+  })
+}
+
+function normalizeReferences(data, prefix) {
+  const seenIds = new Set()
+  const seenFallbacks = new Set()
+  const seenSlugs = new Set()
+
+  return asList(data).flatMap((record, index) => {
+    if (!record || typeof record !== "object") {
+      console.warn(`Ignored invalid ${prefix} reference at index ${index}.`)
+      return []
+    }
+
+    const backendId = normalizeBackendId(record, prefix)
+    const backendIdValueForWrite = backendId ? backendIdValue(record, prefix) : null
+    const slug = String(record.slug || "").trim()
+    const label = String(record.title || record.name || record.label || "").trim()
+    const fallbackIdentity = (slug || label).toLocaleLowerCase()
+    if (!backendId && !fallbackIdentity) {
+      console.warn(`Ignored empty ${prefix} reference at index ${index}.`)
+      return []
+    }
+    if (prefix === "category" && !slug && !backendId) {
+      console.warn(`Ignored ${prefix} reference without a usable slug at index ${index}.`)
+      return []
+    }
+    if (prefix === "category" && !backendId) {
+      console.warn(`Ignored category reference without a backend ID at index ${index}.`)
+      return []
+    }
+    if (backendId && seenIds.has(backendId)) {
+      console.warn(`Ignored duplicate ${prefix} ID at index ${index}.`)
+      return []
+    }
+    if (!backendId && seenFallbacks.has(fallbackIdentity)) {
+      console.warn(`Ignored duplicate ${prefix} reference at index ${index}.`)
+      return []
+    }
+    if (prefix === "category" && slug && seenSlugs.has(slug.toLocaleLowerCase())) {
+      console.warn(`Ignored duplicate category slug at index ${index}.`)
+      return []
+    }
+
+    if (backendId) seenIds.add(backendId)
+    else seenFallbacks.add(fallbackIdentity)
+    if (prefix === "category" && slug) seenSlugs.add(slug.toLocaleLowerCase())
+
+    const key = backendId
+      ? `${prefix}-id-${encodeURIComponent(backendId)}`
+      : `${prefix}-index-${index}`
+    return [{
+      ...record,
+      id: backendId,
+      backendId: backendIdValueForWrite,
+      key,
+      slug: slug || backendId,
+      title: label || slug || backendId,
+    }]
+  })
+}
+
 export async function getProducts() {
-  return asList(await request("/admin/products")).map(normalizeProduct)
+  return normalizeProducts(await request("/admin/products"))
 }
 
 export async function getCategories() {
-  return asList(await request("/admin/categories")).map((category) => ({
-    ...category,
-    slug: category.slug || category.id || category._id || "",
-    title: category.title || category.name || category.label || "",
-  }))
+  return normalizeReferences(await request("/admin/categories"), "category")
 }
 
 export async function getBrands() {
-  return asList(await request("/brands"))
+  return normalizeReferences(await request("/brands"), "brand")
 }
 
 export async function getAttributes() {
-  return asList(await request("/attributes"))
+  return normalizeReferences(await request("/attributes"), "attribute")
 }
 
 export async function getLiveProducts() {
-  return asList(await request("/admin/products", { params: { isActive: true } })).map(normalizeProduct)
+  return normalizeProducts(await request("/admin/products", { params: { isActive: true } }))
 }
 
 export async function getProduct(id) {
@@ -235,15 +373,133 @@ export async function saveProduct(product, { categoryId } = {}) {
     ? await request(`/products/${encodeURIComponent(product.id)}`, { method: "PUT", data: payload })
     : await request("/products", { method: "POST", data: payload })
   const saved = response?.product || response?.data?.product || response?.data || response
-  const productId = saved?.id || saved?._id || product.id
+  const productId = saved?.id || saved?.productId || saved?._id || product.id
   if (!productId) throw new Error("The product response did not include an id.")
-  if (categoryId) {
+  if (categoryId != null && String(categoryId).trim() !== "") {
     await request(`/products/${encodeURIComponent(productId)}/categories`, {
       method: "PUT",
       data: { categoryIds: [categoryId] },
     })
   }
   return normalizeProduct(saved)
+}
+
+function positiveInteger(value, field) {
+  const parsed = Number(value)
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    throw new Error(`${field} must be a positive integer.`)
+  }
+  return parsed
+}
+
+function productContractPayload({ name, description, brandId, categoryIds, variants }) {
+  const productName = String(name || "").trim()
+  if (!productName || productName.length > 150) {
+    throw new Error("Product name is required and must be 150 characters or fewer.")
+  }
+  if (!Array.isArray(categoryIds) || categoryIds.length === 0) {
+    throw new Error("Choose at least one category.")
+  }
+  const parsedCategoryIds = categoryIds.map((id) => positiveInteger(id, "Category ID"))
+  if (new Set(parsedCategoryIds).size !== parsedCategoryIds.length) {
+    throw new Error("Choose each category only once.")
+  }
+  if (!Array.isArray(variants) || variants.length === 0) {
+    throw new Error("Add at least one variant.")
+  }
+  const skus = variants.map((variant) => String(variant.sku || "").trim().toLocaleLowerCase())
+  if (skus.some((sku) => !sku || sku.length > 100) || new Set(skus).size !== skus.length) {
+    throw new Error("Every variant needs a unique SKU of 100 characters or fewer.")
+  }
+
+  return {
+    name: productName,
+    description: String(description || "").trim() || null,
+    brandId: positiveInteger(brandId, "Brand"),
+    categoryIds: parsedCategoryIds,
+    variants: variants.map((variant) => {
+      const price = Number(variant.price)
+      if (!Number.isFinite(price) || price < 0) {
+        throw new Error("Variant prices must be finite non-negative numbers.")
+      }
+      const attributes = Array.isArray(variant.attributes) ? variant.attributes : []
+      const attributeIds = attributes.map((attribute) => positiveInteger(attribute.attributeId, "Attribute ID"))
+      if (new Set(attributeIds).size !== attributeIds.length) {
+        throw new Error("Each variant can use an attribute only once.")
+      }
+      return {
+        sku: String(variant.sku || "").trim(),
+        price,
+        attributes: attributes.map((attribute, index) => {
+          const optionId = attribute.optionId == null || attribute.optionId === "" ? null : attribute.optionId
+          const customValue = String(attribute.customValue || "").trim()
+          if (optionId != null && customValue) {
+            throw new Error("An attribute must use either a predefined option or a custom value.")
+          }
+          if (optionId != null) {
+            return {
+              attributeId: attributeIds[index],
+              optionId: positiveInteger(optionId, "Option ID"),
+            }
+          }
+          if (!customValue || customValue.length > 100) {
+            throw new Error("Custom attribute values must contain 1 to 100 characters.")
+          }
+          return {
+            attributeId: attributeIds[index],
+            customValue,
+          }
+        }),
+      }
+    }),
+  }
+}
+
+export function validateProductImages(images) {
+  const files = Array.from(images || [])
+  if (files.length < 1 || files.length > 4) {
+    throw new Error("Choose between 1 and 4 product images.")
+  }
+  const maxBytes = 3 * 1024 * 1024
+  for (const file of files) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      throw new Error(`${file.name || "Each image"} must be JPEG, PNG, or WEBP.`)
+    }
+    if (file.size > maxBytes) {
+      throw new Error(`${file.name || "Each image"} must be 3 MB or smaller.`)
+    }
+  }
+  return files
+}
+
+function unwrapSavedProduct(response) {
+  const saved = response?.data ?? response
+  const productId = saved?.id || saved?.productId || saved?._id
+  if (productId == null || String(productId).trim() === "") {
+    throw new Error("The product response did not include an id.")
+  }
+  return {
+    ...normalizeProduct(saved),
+    id: String(productId),
+    backendId: String(productId),
+    productId: String(productId),
+  }
+}
+
+export async function createProduct(product, images) {
+  const payload = productContractPayload(product)
+  const files = validateProductImages(images)
+  const formData = new FormData()
+  formData.append("payload", JSON.stringify(payload))
+  files.forEach((file) => formData.append("images", file))
+  const response = await request("/products", { method: "POST", data: formData })
+  return unwrapSavedProduct(response)
+}
+
+export async function replaceProduct(id, product) {
+  const payload = productContractPayload(product)
+  const response = await request(`/products/${encodeURIComponent(id)}`, { method: "PUT", data: payload })
+  return unwrapSavedProduct(response)
 }
 
 export async function setProductStatus(id, isActive) {
@@ -259,7 +515,7 @@ export async function uploadImage(productId, file, {
   sortOrder = 0,
 } = {}) {
   if (!productId) throw new Error("Save the product before uploading its images.")
-  if (file.size > 10 * 1024 * 1024) throw new Error("Images must be 10 MiB or smaller.")
+  if (file.size > 3 * 1024 * 1024) throw new Error("Images must be 3 MB or smaller.")
   if (typeof createImageBitmap !== "function") {
     throw new Error("Image dimension validation is not supported in this browser.")
   }
@@ -277,36 +533,96 @@ export async function uploadImage(productId, file, {
     || authorizationData?.data
     || authorizationData
   if (!authorization?.uploadUrl) throw new Error("The upload authorization did not include an upload URL.")
+  let safeUploadUrl
+  try {
+    const parsedUploadUrl = new URL(authorization.uploadUrl)
+    parsedUploadUrl.username = ""
+    parsedUploadUrl.password = ""
+    parsedUploadUrl.search = ""
+    parsedUploadUrl.hash = ""
+    safeUploadUrl = parsedUploadUrl.toString()
+  } catch {
+    safeUploadUrl = "Invalid Cloudinary upload URL"
+  }
 
   const form = new FormData()
-  const cloudinaryFields = authorization.params || authorization.uploadParams || authorization
-  for (const [key, value] of Object.entries(cloudinaryFields)) {
-    if (["uploadUrl", "authorizationId", "id", "params", "uploadParams"].includes(key) || value == null) continue
-    if (typeof value !== "object") {
-      const field = key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
-      form.append(field, String(value))
-    }
+  const signedParams = authorization.params || authorization.signedParams || authorization.uploadParams
+  const uploadOptions = authorization.uploadOptions || authorization.options || {}
+  const cloudinaryFields = { ...uploadOptions, ...(signedParams || authorization) }
+  const parameterAliases = {
+    api_key: ["apiKey", "api_key"],
+    timestamp: ["timestamp"],
+    signature: ["signature"],
+    public_id: ["publicId", "public_id"],
+    overwrite: ["overwrite"],
+    allowed_formats: ["allowedFormats", "allowed_formats"],
+  }
+  for (const [field, aliases] of Object.entries(parameterAliases)) {
+    const key = aliases.find((alias) => Object.hasOwn(cloudinaryFields, alias))
+    if (!key) continue
+    const value = cloudinaryFields[key]
+    if (value == null || typeof value === "object" && !Array.isArray(value)) continue
+    form.append(field, Array.isArray(value) ? value.join(",") : String(value))
   }
   form.append("file", file)
 
-  const { data: uploaded } = await axios.post(authorization.uploadUrl, form)
+  console.info("Cloudinary upload request diagnostics.", JSON.stringify({
+    authKeys: Object.keys(authorizationData || {}),
+    authorizationKeys: Object.keys(authorization || {}),
+    formDataKeys: Array.from(form.keys()),
+    uploadUrl: safeUploadUrl,
+  }))
+
+  let uploaded
+  try {
+    const response = await axios.post(authorization.uploadUrl, form, {
+      headers: { Authorization: null },
+    })
+    uploaded = response.data
+  } catch (error) {
+    if (error.response) {
+      const status = error?.response?.status
+      const responseData = error?.response?.data
+      const authorizationHeader = error?.config?.headers?.get?.("Authorization")
+        ?? error?.config?.headers?.Authorization
+        ?? error?.config?.headers?.authorization
+      const headersSent = {
+        authorization: authorizationHeader != null && authorizationHeader !== "",
+      }
+      const cloudinaryError = responseData?.error ?? responseData
+      console.error("Cloudinary upload failed.", {
+        status,
+        cloudinaryError: JSON.stringify(redactDiagnosticData(cloudinaryError)),
+        headersSent,
+        uploadUrl: safeUploadUrl,
+      })
+      const message = (typeof cloudinaryError === "string" ? cloudinaryError : cloudinaryError?.message)
+        || responseData?.message
+        || error.message
+      const surfacedError = new Error(message, { cause: error })
+      Object.assign(surfacedError, { status, responseData, headersSent, uploadUrl: safeUploadUrl })
+      throw surfacedError
+    }
+    throw error
+  }
   const registration = {
     authorizationId: authorization.authorizationId || authorization.id || authorizationData?.authorizationId || authorizationData?.data?.authorizationId,
-    publicId: uploaded?.public_id || authorization.publicId || authorization.public_id,
-    version: uploaded?.version || authorization.version || cloudinaryFields.version,
-    signature: uploaded?.signature || authorization.signature || cloudinaryFields.signature,
+    publicId: uploaded?.public_id,
+    version: uploaded?.version,
+    signature: uploaded?.signature,
     altText,
     isPrimary,
     sortOrder,
   }
-  if (!registration.authorizationId || !registration.publicId || !registration.version || !registration.signature) {
+  if (!registration.authorizationId || !registration.publicId || !registration.version
+    || !/^[a-f\d]{40}$/i.test(String(registration.signature || ""))) {
     throw new Error("The upload response is missing required image registration details.")
   }
   const imageData = await request(`/products/${encodeURIComponent(productId)}/images`, {
     method: "POST",
     data: registration,
   })
-  const registeredImage = imageData?.image || imageData?.data?.image || imageData?.data || imageData
+  const registeredImage = imageData?.data ?? imageData
   const imageUrl = typeof registeredImage === "string"
     ? registeredImage
     : registeredImage?.url || registeredImage?.secureUrl || registeredImage?.secure_url || registeredImage?.imageUrl

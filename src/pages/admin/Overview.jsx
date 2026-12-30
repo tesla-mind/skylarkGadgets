@@ -86,7 +86,7 @@ export default function Overview({ onAdd, onEdit, onGoProducts }) {
                   const activeCount = products.filter((product) => product.category === category.slug && product.isActive).length
                   const width = products.length ? `${Math.max(4, (count / products.length) * 100)}%` : "0%"
                   return (
-                    <div key={category.slug} className="flex items-center gap-3 py-3">
+                    <div key={category.key} className="flex items-center gap-3 py-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2 text-sm"><span className="truncate font-medium">{category.title}</span><span className="shrink-0 text-xs tabular-nums text-slate-500">{activeCount} active · {count} total</span></div>
                         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-[#1456F0]" style={{ width }} /></div>
@@ -107,7 +107,7 @@ export default function Overview({ onAdd, onEdit, onGoProducts }) {
                   {recent.map((product) => {
                     const image = product.images?.[0] || product.image || product.imageUrl
                     return (
-                      <li key={product.id} className="flex min-w-0 items-center gap-3 px-4 py-3 sm:px-5">
+                      <li key={product.key} className="flex min-w-0 items-center gap-3 px-4 py-3 sm:px-5">
                         <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
                           {image ? <img src={image} alt="" className="h-full w-full object-contain" /> : <span aria-hidden className="h-5 w-5 rounded border border-dashed border-slate-300" />}
                         </span>
@@ -116,7 +116,7 @@ export default function Overview({ onAdd, onEdit, onGoProducts }) {
                           <p className="truncate text-xs text-slate-500">{categories.find((item) => item.slug === product.category)?.title || product.category || "—"} · {formatNaira(product.price)}</p>
                         </div>
                         <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${product.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{product.isActive ? "Active" : "Inactive"}</span>
-                        <button type="button" onClick={() => onEdit(product.id)} className="shrink-0 text-xs font-semibold text-blue-700">Edit</button>
+                        <button type="button" disabled={!product.backendId} onClick={() => onEdit(product.backendId)} className="shrink-0 text-xs font-semibold text-blue-700 disabled:cursor-not-allowed disabled:opacity-40">Edit</button>
                       </li>
                     )
                   })}

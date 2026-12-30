@@ -80,7 +80,7 @@ export default function Products({ onAdd, onEdit }) {
   async function toggle(product) {
     setError("")
     try {
-      await setProductStatus(product.id, !product.isActive)
+      await setProductStatus(product.backendId, !product.isActive)
       await load()
     } catch (actionError) {
       setError(actionError.message || "Could not update product status.")
@@ -109,10 +109,10 @@ export default function Products({ onAdd, onEdit }) {
           <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search products or category..." className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30" />
         </label>
         <div className="mt-1 flex flex-wrap gap-2">
-          {[{ slug: "all", title: "All categories" }, ...categories].map((category) => {
+          {[{ key: "category-all", slug: "all", title: "All categories" }, ...categories].map((category) => {
             const active = categoryFilter === category.slug
             return (
-              <button key={category.slug} type="button" aria-pressed={active} onClick={() => setCategoryFilter(category.slug)} className={`min-h-9 rounded-full border px-3 text-xs font-semibold transition ${active ? "border-[#1456F0] bg-[#1456F0] text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
+              <button key={category.key} type="button" aria-pressed={active} onClick={() => setCategoryFilter(category.slug)} className={`min-h-9 rounded-full border px-3 text-xs font-semibold transition ${active ? "border-[#1456F0] bg-[#1456F0] text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
                 {category.title}
               </button>
             )
@@ -143,7 +143,7 @@ export default function Products({ onAdd, onEdit }) {
               </thead>
               <tbody>
                 {shown.map((product) => (
-                  <tr key={product.id} className="border-b border-slate-100 last:border-0">
+                  <tr key={product.key} className="border-b border-slate-100 last:border-0">
                     <td className="px-4 py-3">
                       <div className="flex min-w-0 items-center gap-3">
                         <ProductImage product={product} className="h-11 w-11" />
@@ -160,8 +160,8 @@ export default function Products({ onAdd, onEdit }) {
                     <td className="px-3 py-3"><ProductState isActive={product.isActive} /></td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
-                        <button type="button" onClick={() => onEdit(product.id)} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-semibold text-blue-700 hover:bg-blue-50"><FiEdit2 aria-hidden />Edit</button>
-                        <button type="button" disabled={!product.isActive && !canPublishProduct(product)} title={!product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before activating." : undefined} onClick={() => toggle(product)} className="min-h-9 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
+                        <button type="button" disabled={!product.backendId} onClick={() => onEdit(product.backendId)} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"><FiEdit2 aria-hidden />Edit</button>
+                        <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before activating." : undefined} onClick={() => toggle(product)} className="min-h-9 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
                       </div>
                     </td>
                   </tr>
@@ -171,7 +171,7 @@ export default function Products({ onAdd, onEdit }) {
           </div>
           <div className="divide-y divide-slate-100 lg:hidden">
             {shown.map((product) => (
-              <article key={product.id} className="flex min-w-0 gap-3 p-3 sm:p-4">
+              <article key={product.key} className="flex min-w-0 gap-3 p-3 sm:p-4">
                 <ProductImage product={product} className="h-16 w-16" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
@@ -181,8 +181,8 @@ export default function Products({ onAdd, onEdit }) {
                   <p className="mt-1 text-xs text-slate-500">{categories.find((item) => item.slug === product.category)?.title || product.category || "—"} · {product.condition || "—"}</p>
                   <p className="mt-1 text-xs font-semibold tabular-nums">{formatNaira(product.price)} <span className="font-normal text-slate-500">· {Math.min(4, product.images?.length || (product.image ? 1 : 0))} / 4 photos</span></p>
                   <div className="mt-2 flex flex-wrap gap-3">
-                    <button type="button" onClick={() => onEdit(product.id)} className="text-xs font-semibold text-blue-700">Edit</button>
-                    <button type="button" disabled={!product.isActive && !canPublishProduct(product)} title={!product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before activating." : undefined} onClick={() => toggle(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
+                    <button type="button" disabled={!product.backendId} onClick={() => onEdit(product.backendId)} className="text-xs font-semibold text-blue-700 disabled:cursor-not-allowed disabled:opacity-40">Edit</button>
+                    <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before activating." : undefined} onClick={() => toggle(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
                   </div>
                 </div>
               </article>
