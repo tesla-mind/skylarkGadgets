@@ -3,6 +3,7 @@ import { Link } from "../common/StorefrontLink.jsx"
 import { useCart } from "../../hooks/useCart.js"
 import { formatNaira, getCategory } from "../../data/catalog.js"
 import { ProductArtwork } from "./ProductArtwork.jsx"
+import AddToBagButton from "./AddToBagButton.jsx"
 
 export default function ProductCard({ product, variant = "light" }) {
   const { addItem } = useCart()
@@ -30,7 +31,12 @@ export default function ProductCard({ product, variant = "light" }) {
         </div>
         <div className="flex min-w-0 items-center justify-between gap-1">
           <span className={`min-w-0 font-semibold ${product.price == null ? "flex-1 text-[10px] leading-tight sm:text-xs" : "whitespace-nowrap text-xs tabular-nums sm:text-sm"} ${dark ? "text-[var(--brand-text)]" : "text-[var(--text)]"}`}>{formatNaira(product.price)}</span>
-          <button type="button" onClick={() => addItem(product)} aria-label={`Add ${product.name} to bag`} className={`grid h-7 w-7 shrink-0 place-items-center rounded-none border text-lg leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] sm:h-8 sm:w-8 ${dark ? "border-white/20 text-white hover:border-white/50 hover:bg-[var(--surface)] hover:text-[var(--text)]" : "border-[var(--line)] text-[var(--text)] hover:border-[var(--focus)] hover:bg-[var(--surface-2)]"}`}>+</button>
+          <AddToBagButton
+            product={product}
+            addItem={addItem}
+            className={`grid h-7 w-7 shrink-0 place-items-center rounded-none border text-lg leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] sm:h-8 sm:w-8 ${dark ? "border-white/20 text-white hover:border-white/50 hover:bg-[var(--surface)] hover:text-[var(--text)]" : "border-[var(--line)] text-[var(--text)] hover:border-[var(--focus)] hover:bg-[var(--surface-2)]"}`}
+            addedClassName="border-[#F5C518] bg-[#F5C518] text-[#0B1526]"
+          />
         </div>
       </div>
     </article>

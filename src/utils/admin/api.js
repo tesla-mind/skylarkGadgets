@@ -1,5 +1,6 @@
 import { API_URL, DEMO_PASSWORD, IS_DEV } from "./env";
 import { CATEGORIES as STORE_CATEGORIES, PRODUCTS as STOREFRONT_PRODUCTS } from "../../data/catalog.js";
+import { normalizeCondition } from "./constants.js";
 
 // Product shape:
 // { id, name, category, condition, price, quantity, colors: [hex],
@@ -44,7 +45,7 @@ function normalizeProduct(product) {
     sku: product.sku || "",
     category: category?.slug || rawCategory,
     categoryTitle: category?.title || product.categoryTitle || rawCategory,
-    condition: product.condition || "",
+    condition: normalizeCondition(product.condition),
     price: product.price === "" ? null : product.price,
     compareAtPrice: product.compareAtPrice === "" ? null : product.compareAtPrice ?? null,
     costPrice: product.costPrice === "" ? null : product.costPrice ?? null,
@@ -195,19 +196,22 @@ export async function adminLogin(password) {
 }
 
 export async function getProducts() {
-  if (USE_API) return request("/products");
+  if (USE_API) return (await request("/products")).map(normalizeProduct);
   await delay();
   return readLocal();
 }
 
 export async function getLiveProducts() {
-  if (USE_API) return request("/products?status=live");
+  if (USE_API) return (await request("/products?status=live")).map(normalizeProduct);
   await delay();
   return readLocal().filter((p) => p.status === "live");
 }
 
 export async function getProduct(id) {
-  if (USE_API) return request(`/products/${id}`);
+  if (USE_API) {
+    const product = await request(`/products/${id}`);
+    return product ? normalizeProduct(product) : null;
+  }
   await delay();
   return readLocal().find((p) => p.id === id) || null;
 }

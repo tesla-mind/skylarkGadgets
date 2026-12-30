@@ -19,7 +19,7 @@ import {
   uploadImage,
 } from "../../utils/admin/api.js"
 import { API_URL } from "../../utils/admin/env.js"
-import { CATEGORIES, CONDITIONS, formatNaira } from "../../utils/admin/constants.js"
+import { CATEGORIES, CONDITIONS, formatNaira, normalizeCondition } from "../../utils/admin/constants.js"
 import { CSV_HEADERS, createCsvTemplate, parseCsv } from "../../utils/admin/csv.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
 
@@ -64,7 +64,7 @@ function formFromProduct(product) {
   return {
     name: product.name || "",
     category: product.category || "",
-    condition: product.condition || "",
+    condition: normalizeCondition(product.condition),
     price: product.price == null ? "" : String(product.price),
     specs: productSpecs(product.specs),
     description: product.description || "",
@@ -115,7 +115,8 @@ function csvProductPreview(row, rowNumber) {
   const categoryValue = String(row.category || "").trim().toLowerCase()
   const category = CATEGORIES.find((item) => item.slug === categoryValue || item.title.toLowerCase() === categoryValue)
   const conditionValue = String(row.condition || "").trim()
-  const condition = CONDITIONS.find((item) => item.toLowerCase() === conditionValue.toLowerCase())
+  const condition = normalizeCondition(conditionValue)
+  const validCondition = CONDITIONS.includes(condition)
   const priceValue = String(row.price || "").trim()
   const price = priceValue ? Number(priceValue) : null
   const images = csvImages(row.images)
@@ -124,7 +125,7 @@ function csvProductPreview(row, rowNumber) {
 
   if (!name) errors.push("Product name is required.")
   if (!category) errors.push("Choose a valid category.")
-  if (!condition) errors.push("Choose a valid condition.")
+  if (!validCondition) errors.push("Choose a valid condition.")
   if (priceValue && (!Number.isFinite(price) || price < 0)) errors.push("Price must be a non-negative number.")
   if (images.length < 1 || images.length > 4) errors.push("Add between 1 and 4 image paths.")
   if (images.some((image) => !image.startsWith("/mock/assets/") && !/^https?:\/\//i.test(image))) {
@@ -142,7 +143,7 @@ function csvProductPreview(row, rowNumber) {
     product: {
       name,
       category: category?.slug || "",
-      condition: condition || "",
+      condition: validCondition ? condition : "",
       price: priceValue ? price : null,
       specs: parseSpecifications(row.specifications),
       description: String(row.description || "").trim(),
@@ -603,6 +604,7 @@ export default function ProductForm({ productId, onDone }) {
                     <label htmlFor="admin-condition" className="text-sm font-semibold">Condition <span className="text-[var(--danger-text)]">*</span></label>
                     <select id="admin-condition" required value={form.condition} onChange={(event) => updateField("condition", event.target.value)} className={INPUT}>
                       <option value="">Select condition...</option>
+                      {form.condition && !CONDITIONS.includes(form.condition) && <option value={form.condition}>{form.condition} (existing value)</option>}
                       {CONDITIONS.map((condition) => <option key={condition} value={condition}>{condition}</option>)}
                     </select>
                     {errors.condition && <p role="alert" className="mt-1 text-xs text-[var(--danger-text)]">{errors.condition}</p>}

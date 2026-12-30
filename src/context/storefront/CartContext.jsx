@@ -19,6 +19,8 @@ function readStoredItems() {
 export function CartProvider({ children }) {
   const [items, setItems] = useState(readStoredItems)
   const [toast, setToast] = useState("")
+  const [toastVisible, setToastVisible] = useState(false)
+  const [toastVersion, setToastVersion] = useState(0)
 
   useEffect(() => {
     try {
@@ -30,9 +32,13 @@ export function CartProvider({ children }) {
 
   useEffect(() => {
     if (!toast) return undefined
-    const timeout = window.setTimeout(() => setToast(""), 2200)
-    return () => window.clearTimeout(timeout)
-  }, [toast])
+    const fadeTimeout = window.setTimeout(() => setToastVisible(false), 1800)
+    const clearTimeoutId = window.setTimeout(() => setToast(""), 2100)
+    return () => {
+      window.clearTimeout(fadeTimeout)
+      window.clearTimeout(clearTimeoutId)
+    }
+  }, [toast, toastVersion])
 
   const addItem = useCallback((product, quantity = 1) => {
     if (!product?.slug || !products.some((entry) => entry.slug === product.slug)) return
@@ -44,6 +50,8 @@ export function CartProvider({ children }) {
         : [...current, { slug: product.slug, quantity: count }]
     })
     setToast(`${product.name} added to bag`)
+    setToastVisible(true)
+    setToastVersion((version) => version + 1)
   }, [])
 
   const removeItem = useCallback((slug) => {
@@ -76,9 +84,10 @@ export function CartProvider({ children }) {
       ), 0),
       hasUnpricedItems: detailedItems.some((item) => item.product.price == null),
       toast,
+      toastVisible,
       dismissToast: () => setToast(""),
     }
-  }, [items, addItem, removeItem, updateQty, clearCart, toast])
+  }, [items, addItem, removeItem, updateQty, clearCart, toast, toastVisible])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

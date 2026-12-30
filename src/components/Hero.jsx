@@ -3,6 +3,7 @@ import { PRODUCTS, formatNaira, getCategory, normalizeCategory } from "../data/c
 import { Link } from "./common/StorefrontLink.jsx"
 import { useCart } from "../hooks/useCart.js"
 import { ProductArtwork } from "./products/ProductArtwork.jsx"
+import AddToBagButton from "./products/AddToBagButton.jsx"
 
 const ANIMATION_DURATION = 9000
 const CAMERA_START = { x: -500, y: -281.25, width: 2600, height: 1462.5 }
@@ -307,15 +308,13 @@ function ShowcasePanel({
                     <span className="mt-0.5 truncate text-[10px] font-semibold tabular-nums text-[#F5C518] sm:text-[11px]">{price}</span>
                   </span>
                 </Link>
-                <button
-                  type="button"
-                  aria-label={`Add ${product.name} to bag`}
+                <AddToBagButton
+                  product={product}
+                  addItem={addItem}
                   disabled={!isInteractive}
-                  onClick={() => addItem(product)}
                   className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-[#F5C518] text-base font-semibold leading-none text-[#0B1526] transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed xl:bottom-2 xl:top-auto xl:translate-y-0"
-                >
-                  <span aria-hidden="true">+</span>
-                </button>
+                  addedClassName="bg-[#F5C518] text-[#0B1526]"
+                />
               </article>
             )
           })}
