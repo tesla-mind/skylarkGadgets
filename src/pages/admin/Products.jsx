@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useOutletContext } from "react-router-dom"
-import { FiEdit2, FiPlus, FiSearch } from "react-icons/fi"
+import { FiPlus, FiSearch } from "react-icons/fi"
 import { getCategories, getProducts, setProductStatus } from "../../utils/admin/api.js"
-import { formatNaira } from "../../utils/admin/constants.js"
+import { getCategoryLabel, getProductCondition, getProductPrice } from "../../utils/admin/productDisplay.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
 import { createUniqueKeys } from "../../utils/uniqueKeys.js"
 
@@ -28,7 +28,7 @@ function ProductImage({ product, className }) {
   )
 }
 
-export default function Products({ onAdd, onEdit }) {
+export default function Products({ onAdd }) {
   const context = useOutletContext() || {}
   const searchQuery = context.searchQuery || ""
   const setSearchQuery = context.setSearchQuery || (() => {})
@@ -78,6 +78,15 @@ export default function Products({ onAdd, onEdit }) {
     return true
   }), [categoryFilter, items, searchQuery, statusFilter])
   const categoryOptions = [{ key: "category-all", slug: "all", title: "All categories" }, ...categories]
+  const categoryMap = useMemo(() => {
+    const map = new Map()
+    categories.forEach((category) => {
+      const id = category.backendId || category.id
+      if (id != null) map.set(String(id), category)
+      if (category.slug) map.set(String(category.slug), category)
+    })
+    return map
+  }, [categories])
   const categoryKeys = createUniqueKeys(categoryOptions, (category) => (
     category.backendId || category.key || category.slug
   ), "admin-category")
@@ -162,15 +171,15 @@ export default function Products({ onAdd, onEdit }) {
                         </div>
                       </div>
                     </td>
-                    <td className="px-3 py-3 text-slate-600">{categories.find((item) => item.slug === product.category)?.title || product.category || "—"}</td>
-                    <td className="px-3 py-3 text-slate-600">{product.condition || "—"}</td>
-                    <td className="px-3 py-3 font-semibold tabular-nums">{formatNaira(product.price)}</td>
+                    <td className="px-3 py-3 text-slate-600">{getCategoryLabel(product, categoryMap) || "—"}</td>
+                    <td className="px-3 py-3 text-slate-600">{getProductCondition(product) || "—"}</td>
+                    <td className="px-3 py-3 font-semibold tabular-nums">{getProductPrice(product)}</td>
                     <td className="px-3 py-3 text-slate-600">{Math.min(4, product.images?.length || (product.image ? 1 : 0))} / 4</td>
                     <td className="px-3 py-3"><ProductState isActive={product.isActive} /></td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
-                        <button type="button" disabled={!product.backendId} onClick={() => onEdit(product.backendId)} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"><FiEdit2 aria-hidden />Edit</button>
                         <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before activating." : undefined} onClick={() => toggle(product)} className="min-h-9 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
+                        <button type="button" className="min-h-9 rounded-md px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50">Delete</button>
                       </div>
                     </td>
                   </tr>
@@ -187,11 +196,11 @@ export default function Products({ onAdd, onEdit }) {
                     <p className="break-words text-sm font-semibold">{product.name || "Data not available yet."}</p>
                     <ProductState isActive={product.isActive} />
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">{categories.find((item) => item.slug === product.category)?.title || product.category || "—"} · {product.condition || "—"}</p>
-                  <p className="mt-1 text-xs font-semibold tabular-nums">{formatNaira(product.price)} <span className="font-normal text-slate-500">· {Math.min(4, product.images?.length || (product.image ? 1 : 0))} / 4 photos</span></p>
+                  <p className="mt-1 text-xs text-slate-500">{getCategoryLabel(product, categoryMap) || "—"} · {getProductCondition(product) || "—"}</p>
+                  <p className="mt-1 text-xs font-semibold tabular-nums">{getProductPrice(product)} <span className="font-normal text-slate-500">· {Math.min(4, product.images?.length || (product.image ? 1 : 0))} / 4 photos</span></p>
                   <div className="mt-2 flex flex-wrap gap-3">
-                    <button type="button" disabled={!product.backendId} onClick={() => onEdit(product.backendId)} className="text-xs font-semibold text-blue-700 disabled:cursor-not-allowed disabled:opacity-40">Edit</button>
                     <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before activating." : undefined} onClick={() => toggle(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
+                    <button type="button" className="text-xs font-semibold text-rose-600">Delete</button>
                   </div>
                 </div>
               </article>

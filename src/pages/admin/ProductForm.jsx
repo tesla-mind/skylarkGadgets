@@ -24,6 +24,7 @@ import {
   validateProductImages,
 } from "../../utils/admin/api.js"
 import { formatNaira } from "../../utils/admin/constants.js"
+import { getCategoryLabel, getProductCondition, getProductPrice } from "../../utils/admin/productDisplay.js"
 import { CSV_HEADERS, createCsvTemplate, parseCsv } from "../../utils/admin/csv.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
 import { createUniqueKeys } from "../../utils/uniqueKeys.js"
@@ -330,6 +331,15 @@ export default function ProductForm({ productId, onDone }) {
     return Boolean(toPositiveInteger(categoryId))
       && availableCategories.findIndex((candidate) => String(candidate.backendId || "").trim() === categoryId) === index
   })
+  const categoryMap = useMemo(() => {
+    const map = new Map()
+    categories.forEach((category) => {
+      const id = category.backendId || category.id
+      if (id != null) map.set(String(id), category)
+      if (category.slug) map.set(String(category.slug), category)
+    })
+    return map
+  }, [categories])
   const categoryKeys = createUniqueKeys(categoryOptions, (category) => category.backendId || category.key, "product-form-category")
   const attributeOptionsList = attributes.filter((attribute) => toPositiveInteger(attribute.backendId))
   const attributeKeys = createUniqueKeys(attributeOptionsList, (attribute) => attribute.backendId || attribute.key, "product-form-attribute")
@@ -1067,15 +1077,15 @@ export default function ProductForm({ productId, onDone }) {
                               <span className="block truncate font-semibold">{product.name || "Data not available yet."}</span>
                             </div>
                           </td>
-                          <td className="px-3 py-3 text-slate-600">{categories.find((item) => item.slug === product.category)?.title || product.category || "—"}</td>
-                          <td className="px-3 py-3 text-slate-600">{product.condition || "—"}</td>
-                          <td className="px-3 py-3 font-semibold tabular-nums">{formatNaira(product.price)}</td>
+                          <td className="px-3 py-3 text-slate-600">{getCategoryLabel(product, categoryMap) || "—"}</td>
+                          <td className="px-3 py-3 text-slate-600">{getProductCondition(product) || "—"}</td>
+                          <td className="px-3 py-3 font-semibold tabular-nums">{getProductPrice(product)}</td>
                           <td className="px-3 py-3 text-slate-600">{Math.min(4, product.images?.length || (product.image ? 1 : 0))} / 4</td>
                           <td className="px-3 py-3"><ProductStatus isActive={product.isActive} /></td>
                           <td className="px-3 py-3">
                             <div className="flex justify-end gap-1">
-                              <button type="button" disabled={!product.backendId} onClick={() => navigate(`/admin/products/${encodeURIComponent(product.backendId)}/edit`)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40">Edit</button>
                               <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before activating." : undefined} onClick={() => toggleProduct(product)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
+                              <button type="button" className="min-h-8 rounded-md px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50">Delete</button>
                             </div>
                           </td>
                         </tr>
@@ -1089,10 +1099,10 @@ export default function ProductForm({ productId, onDone }) {
                       <ProductPhoto src={product.images?.[0] || product.image || product.imageUrl} alt="" className="h-14 w-14 shrink-0 rounded-md border border-slate-200" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2"><p className="break-words text-sm font-semibold">{product.name || "Data not available yet."}</p><ProductStatus isActive={product.isActive} /></div>
-                        <p className="mt-1 truncate text-xs text-slate-500">{categories.find((item) => item.slug === product.category)?.title || product.category || "—"} · {product.condition || "—"} · {formatNaira(product.price)}</p>
+                        <p className="mt-1 truncate text-xs text-slate-500">{getCategoryLabel(product, categoryMap) || "—"} · {getProductCondition(product) || "—"} · {getProductPrice(product)}</p>
                         <div className="mt-2 flex flex-wrap gap-3">
-                          <button type="button" disabled={!product.backendId} onClick={() => navigate(`/admin/products/${encodeURIComponent(product.backendId)}/edit`)} className="text-xs font-semibold text-blue-700 disabled:cursor-not-allowed disabled:opacity-40">Edit</button>
                           <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before activating." : undefined} onClick={() => toggleProduct(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
+                          <button type="button" className="text-xs font-semibold text-rose-600">Delete</button>
                         </div>
                       </div>
                     </article>
