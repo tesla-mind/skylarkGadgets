@@ -25,6 +25,7 @@ import {
 } from "../../utils/admin/api.js"
 import { formatNaira } from "../../utils/admin/constants.js"
 import { getCategoryLabel, getProductCondition, getProductPrice } from "../../utils/admin/productDisplay.js"
+import { sortProductsNewestFirst } from "../../utils/admin/productSorting.js"
 import { CSV_HEADERS, createCsvTemplate, parseCsv } from "../../utils/admin/csv.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
 import { createUniqueKeys } from "../../utils/uniqueKeys.js"
@@ -252,6 +253,7 @@ export default function ProductForm({ productId, onDone }) {
   const searchQuery = outletContext.searchQuery || ""
   const fileRef = useRef(null)
   const csvRef = useRef(null)
+  const uploadToastTimerRef = useRef(null)
   const [items, setItems] = useState([])
   const [categories, setCategories] = useState([])
   const [brands, setBrands] = useState([])
@@ -269,6 +271,7 @@ export default function ProductForm({ productId, onDone }) {
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [success, setSuccess] = useState("")
+  const [uploadToastVisible, setUploadToastVisible] = useState(false)
   const [selectedImage, setSelectedImage] = useState(0)
   const [csvRows, setCsvRows] = useState([])
   const [csvError, setCsvError] = useState("")
@@ -280,6 +283,7 @@ export default function ProductForm({ productId, onDone }) {
 
   useEffect(() => () => {
     pendingImagesRef.current.forEach((image) => URL.revokeObjectURL(image.previewUrl))
+    if (uploadToastTimerRef.current !== null) clearTimeout(uploadToastTimerRef.current)
   }, [])
 
   useEffect(() => {
@@ -314,9 +318,8 @@ export default function ProductForm({ productId, onDone }) {
     return () => { active = false }
   }, [productId])
 
-  const filteredItems = useMemo(() => items
-    .filter((product) => productMatchesSearch(product, searchQuery))
-    .sort((a, b) => String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || ""))), [items, searchQuery])
+  const filteredItems = useMemo(() => sortProductsNewestFirst(items)
+    .filter((product) => productMatchesSearch(product, searchQuery)), [items, searchQuery])
   const pageCount = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
   const visibleItems = filteredItems.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
@@ -527,6 +530,41 @@ export default function ProductForm({ productId, onDone }) {
     setSelectedImage(0)
   }
 
+  function showProductUploadedToast() {
+    if (uploadToastTimerRef.current !== null) clearTimeout(uploadToastTimerRef.current)
+    setUploadToastVisible(true)
+    uploadToastTimerRef.current = setTimeout(() => {
+      setUploadToastVisible(false)
+      uploadToastTimerRef.current = null
+    }, 3500)
+  }
+
+  function dismissProductUploadedToast() {
+    if (uploadToastTimerRef.current !== null) {
+      clearTimeout(uploadToastTimerRef.current)
+      uploadToastTimerRef.current = null
+    }
+    setUploadToastVisible(false)
+  }
+
+  function resetAfterSuccessfulCreate(partialFailureNotice) {
+    const queuedImages = pendingImagesRef.current
+    pendingImagesRef.current = []
+    queuedImages.forEach((image) => URL.revokeObjectURL(image.previewUrl))
+    setPendingImages([])
+    setImageUploadStatuses({})
+    setCreatedProductId("")
+    setCreatedVariantId("")
+    setForm(emptyForm())
+    setErrors({})
+    setImageError("")
+    setPageError("")
+    setSuccess(partialFailureNotice)
+    setSelectedImage(0)
+    setPage(1)
+    if (fileRef.current) fileRef.current.value = ""
+  }
+
   function validateProduct(isActive) {
     const nextErrors = {}
     const name = form.name.trim()
@@ -617,6 +655,9 @@ export default function ProductForm({ productId, onDone }) {
 
     setBusy(true)
     let imageUploadsSucceeded = true
+    let productCreated = false
+    let partialFailureNotice = ""
+    let followUpError = ""
     try {
       if (editing) {
         const saved = await replaceProduct(productId, payload)
@@ -661,6 +702,24 @@ export default function ProductForm({ productId, onDone }) {
         throw error
       }
       const savedId = created.productId || created.backendId || created.id
+      if (savedId == null || String(savedId).trim() === "") {
+        throw new Error("The product response did not include an id.")
+      }
+      productCreated = true
+      showProductUploadedToast()
+      const createdId = String(savedId)
+      const uploadedProduct = {
+        ...created,
+        id: createdId,
+        backendId: createdId,
+        isActive: Boolean(isActive && form.isActive),
+      }
+      setItems((current) => sortProductsNewestFirst([
+        ...current.filter((product) =>
+          String(product.backendId || product.productId || product.id || product._id) !== createdId),
+        uploadedProduct,
+      ]))
+      setPage(1)
       const variantId = created.variantId
         || created.variants?.[0]?.variantId
         || created.variants?.[0]?.id
@@ -679,14 +738,29 @@ export default function ProductForm({ productId, onDone }) {
         }
       }
 
+      if (!imageUploadsSucceeded) {
+        partialFailureNotice = "Product created, but some extra images could not be uploaded. Review the product in the catalog before retrying."
+      }
       await setProductStatus(savedId, Boolean(isActive && form.isActive))
-      setItems(await getProducts())
-      setSuccess(imageUploadsSucceeded
-        ? "Product created and all selected images uploaded."
-        : "Product created. Some extra images failed; retry them below.")
+      const refreshedProducts = await getProducts()
+      const alreadyListed = refreshedProducts.some((product) =>
+        String(product.backendId || product.productId || product.id || product._id) === createdId)
+      setItems(sortProductsNewestFirst(alreadyListed
+        ? refreshedProducts
+        : [...refreshedProducts, uploadedProduct]))
+      setPage(1)
+      if (imageUploadsSucceeded) setSuccess("")
     } catch (error) {
-      setPageError(error.message || "Could not save this product.")
+      const message = error.message || "Could not save this product."
+      if (productCreated) followUpError = message
+      else setPageError(message)
     } finally {
+      if (productCreated) {
+        resetAfterSuccessfulCreate(partialFailureNotice)
+        if (followUpError) {
+          setPageError(`Product was created, but follow-up processing failed: ${followUpError}`)
+        }
+      }
       setBusy(false)
     }
   }
@@ -772,6 +846,14 @@ export default function ProductForm({ productId, onDone }) {
 
   return (
     <div className="space-y-5">
+      {uploadToastVisible && (
+        <div role="status" aria-live="polite" className="fixed right-4 top-4 z-50 flex items-center gap-4 rounded-lg bg-emerald-700 px-4 py-3 text-sm font-semibold text-white shadow-lg">
+          <span>Product uploaded</span>
+          <button type="button" aria-label="Close notification" onClick={dismissProductUploadedToast} className="grid h-6 w-6 place-items-center rounded hover:bg-white/15">
+            <FiX aria-hidden />
+          </button>
+        </div>
+      )}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1456F0]">Admin workspace</p>

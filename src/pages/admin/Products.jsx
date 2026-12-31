@@ -3,6 +3,7 @@ import { useOutletContext } from "react-router-dom"
 import { FiPlus, FiSearch } from "react-icons/fi"
 import { getCategories, getProducts, setProductStatus } from "../../utils/admin/api.js"
 import { getCategoryLabel, getProductCondition, getProductPrice } from "../../utils/admin/productDisplay.js"
+import { sortProductsNewestFirst } from "../../utils/admin/productSorting.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
 import { createUniqueKeys } from "../../utils/uniqueKeys.js"
 
@@ -70,7 +71,7 @@ export default function Products({ onAdd }) {
     return () => { active = false }
   }, [])
 
-  const shown = useMemo(() => items.filter((product) => {
+  const shown = useMemo(() => sortProductsNewestFirst(items).filter((product) => {
     if (!productMatchesSearch(product, searchQuery)) return false
     if (categoryFilter !== "all" && product.category !== categoryFilter) return false
     if (statusFilter === "Active" && !product.isActive) return false
