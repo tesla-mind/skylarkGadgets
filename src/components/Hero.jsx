@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { PRODUCTS, formatNaira, getCategory, normalizeCategory } from "../data/catalog.js"
+import { PRODUCTS, formatNaira, getCategory, hasProductPrice, normalizeCategory } from "../data/catalog.js"
 import { Link } from "./common/StorefrontLink.jsx"
 import { useCart } from "../hooks/useCart.js"
 import { ProductArtwork } from "./products/ProductArtwork.jsx"
 import AddToBagButton from "./products/AddToBagButton.jsx"
+import PriceInquiryLink from "./products/PriceInquiryLink.jsx"
 
 const ANIMATION_DURATION = 9000
 const CAMERA_START = { x: -500, y: -281.25, width: 2600, height: 1462.5 }
@@ -283,17 +284,18 @@ function ShowcasePanel({
           {products.map((product) => {
             const categoryTitle = getCategory(product.category)?.title || product.category || ""
             const metadata = [product.brand, categoryTitle].filter(Boolean).join(" · ")
-            const price = formatNaira(product.price)
+            const hasPrice = hasProductPrice(product)
+            const price = hasPrice ? formatNaira(product.price) : "Ask for price on WhatsApp"
 
             return (
               <article
                 key={product.slug}
-                className="group relative min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#101D33] transition-colors hover:border-[#F5C518]"
+                className="group relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-[#101D33] transition-colors hover:border-[#F5C518]"
               >
                 <Link
                   to={`/product/${product.slug}`}
                   aria-label={`${product.name}, ${price}`}
-                  className="flex min-w-0 items-center gap-2 p-2 pr-9 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5C518] xl:flex-col xl:items-stretch xl:gap-1 xl:p-2 xl:pb-10 xl:pr-2"
+                  className={`flex min-w-0 flex-1 items-center gap-2 p-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5C518] xl:flex-col xl:items-stretch xl:gap-1 xl:p-2 ${hasPrice ? "pr-9 xl:pb-10 xl:pr-2" : "pr-2"}`}
                 >
                   <span className="relative aspect-square h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-white/5 sm:h-12 sm:w-12 xl:aspect-[3/2] xl:h-auto xl:w-full">
                     <ProductArtwork
@@ -305,16 +307,23 @@ function ShowcasePanel({
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-[9px] uppercase tracking-wide text-white/60">{metadata}</span>
                     <span className="line-clamp-2 text-[10px] font-semibold leading-tight text-white sm:text-[11px]">{product.name}</span>
-                    <span className="mt-0.5 truncate text-[10px] font-semibold tabular-nums text-[#F5C518] sm:text-[11px]">{price}</span>
+                    {hasPrice && <span className="mt-0.5 truncate text-[10px] font-semibold tabular-nums text-[#F5C518] sm:text-[11px]">{price}</span>}
                   </span>
                 </Link>
-                <AddToBagButton
-                  product={product}
-                  addItem={addItem}
-                  disabled={!isInteractive}
-                  className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-[#F5C518] text-base font-semibold leading-none text-[#0B1526] transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed xl:bottom-2 xl:top-auto xl:translate-y-0"
-                  addedClassName="bg-[#F5C518] text-[#0B1526]"
-                />
+                {hasPrice ? (
+                  <AddToBagButton
+                    product={product}
+                    addItem={addItem}
+                    disabled={!isInteractive}
+                    className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-[#F5C518] text-base font-semibold leading-none text-[#0B1526] transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed xl:bottom-2 xl:top-auto xl:translate-y-0"
+                    addedClassName="bg-[#F5C518] text-[#0B1526]"
+                  />
+                ) : (
+                  <PriceInquiryLink
+                    product={product}
+                    className="mx-2 mb-2 w-[calc(100%-1rem)] text-[9px] leading-tight xl:text-[10px]"
+                  />
+                )}
               </article>
             )
           })}

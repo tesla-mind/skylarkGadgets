@@ -1,13 +1,15 @@
 import PropTypes from "prop-types"
 import { Link } from "../common/StorefrontLink.jsx"
 import { useCart } from "../../hooks/useCart.js"
-import { formatNaira, getCategory } from "../../data/catalog.js"
+import { formatNaira, getCategory, hasProductPrice } from "../../data/catalog.js"
 import { ProductArtwork } from "./ProductArtwork.jsx"
 import AddToBagButton from "./AddToBagButton.jsx"
+import PriceInquiryLink from "./PriceInquiryLink.jsx"
 
 export default function ProductCard({ product, variant = "light" }) {
   const { addItem } = useCart()
   const dark = variant === "dark"
+  const hasPrice = hasProductPrice(product)
   const categoryTitle = product.categoryTitle || getCategory(product.category)?.title || "Category pending"
   return (
     <article
@@ -29,15 +31,22 @@ export default function ProductCard({ product, variant = "light" }) {
           <p className={`truncate text-[10px] uppercase tracking-wide ${dark ? "text-[var(--muted)]" : "text-[var(--muted)]"}`}>{product.brand} · {categoryTitle}</p>
           <Link to={`/product/${product.slug}`} className={`mt-1 line-clamp-2 text-xs font-semibold leading-snug sm:text-sm ${dark ? "text-[var(--brand-text)]" : "text-[var(--text)]"}`}>{product.name}</Link>
         </div>
-        <div className="flex min-w-0 items-center justify-between gap-1">
-          <span className={`min-w-0 font-semibold ${product.price == null ? "flex-1 text-[10px] leading-tight sm:text-xs" : "whitespace-nowrap text-xs tabular-nums sm:text-sm"} ${dark ? "text-[var(--brand-text)]" : "text-[var(--text)]"}`}>{formatNaira(product.price)}</span>
-          <AddToBagButton
+        {hasPrice ? (
+          <div className="flex min-w-0 items-center justify-between gap-1">
+            <span className={`min-w-0 whitespace-nowrap text-xs font-semibold tabular-nums sm:text-sm ${dark ? "text-[var(--brand-text)]" : "text-[var(--text)]"}`}>{formatNaira(product.price)}</span>
+            <AddToBagButton
+              product={product}
+              addItem={addItem}
+              className={`grid h-7 w-7 shrink-0 place-items-center rounded-none border text-lg leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] sm:h-8 sm:w-8 ${dark ? "border-white/20 text-white hover:border-white/50 hover:bg-[var(--surface)] hover:text-[var(--text)]" : "border-[var(--line)] text-[var(--text)] hover:border-[var(--focus)] hover:bg-[var(--surface-2)]"}`}
+              addedClassName="border-[#F5C518] bg-[#F5C518] text-[#0B1526]"
+            />
+          </div>
+        ) : (
+          <PriceInquiryLink
             product={product}
-            addItem={addItem}
-            className={`grid h-7 w-7 shrink-0 place-items-center rounded-none border text-lg leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] sm:h-8 sm:w-8 ${dark ? "border-white/20 text-white hover:border-white/50 hover:bg-[var(--surface)] hover:text-[var(--text)]" : "border-[var(--line)] text-[var(--text)] hover:border-[var(--focus)] hover:bg-[var(--surface-2)]"}`}
-            addedClassName="border-[#F5C518] bg-[#F5C518] text-[#0B1526]"
+            className="w-full text-[10px] leading-tight sm:text-xs"
           />
-        </div>
+        )}
       </div>
     </article>
   )

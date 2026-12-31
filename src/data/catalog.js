@@ -305,6 +305,12 @@ export function formatNaira(amount) {
   return `₦${Number(amount).toLocaleString("en-NG")}`
 }
 
+export function hasProductPrice(product) {
+  if (product?.price === null || product?.price === undefined || product.price === "") return false
+  const price = Number(product.price)
+  return Number.isFinite(price) && price > 0
+}
+
 export function getCategory(value) {
   const slug = normalizeCategory(value)
   return CATEGORIES.find((category) => category.slug === slug)

@@ -55,3 +55,11 @@ export function buildSingleProductOrderUrl(product, quantity = 1) {
 export function buildWhatsAppInquiryUrl(message) {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`
 }
+
+export function buildProductPriceInquiryUrl(product) {
+  const condition = String(product.condition || "").trim()
+  const conditionText = condition ? ` Condition: ${condition}.` : ""
+  return buildWhatsAppInquiryUrl(
+    `Hi SkyLarksPlace, I'd like to ask for the price of ${product.name}.${conditionText}`,
+  )
+}
