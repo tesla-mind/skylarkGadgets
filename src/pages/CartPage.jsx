@@ -5,6 +5,7 @@ import { useCart } from "../hooks/useCart.js"
 import { ProductArtwork } from "../components/products/ProductArtwork.jsx"
 import { Link } from "../components/common/StorefrontLink.jsx"
 import { buildWhatsAppOrderUrl } from "../utils/storefront/whatsapp.js"
+import { createUniqueKeys } from "../utils/uniqueKeys.js"
 
 const customerFields = [
   ["name", "Full Name", "text"],
@@ -21,6 +22,9 @@ export default function CartPage() {
     ? subtotal > 0 ? `${formatNaira(subtotal)} (priced items only)` : "To be confirmed"
     : formatNaira(subtotal)
   const orderUrl = useMemo(() => buildWhatsAppOrderUrl({ items, customer }), [items, customer])
+  const itemKeys = createUniqueKeys(items, ({ product }) => (
+    product.productId || product.id || product._id || product.slug
+  ), "cart-item")
 
   if (!items.length) return <main className="min-h-[65vh] bg-[#F8FAFC] px-3 py-20 sm:px-6"><div className="mx-auto max-w-xl rounded-none border border-slate-200 bg-white px-6 py-14 text-center"><h1 className="text-3xl font-semibold tracking-[-0.02em]">No products available yet.</h1><p className="mt-3 text-sm leading-relaxed text-slate-500">Your bag is empty while catalog data is unavailable.</p><Link to="/shop" className="mt-6 inline-flex rounded-none bg-[#2563EB] px-5 py-3 text-sm font-medium text-white">Browse products</Link></div></main>
 
@@ -28,7 +32,7 @@ export default function CartPage() {
     <div className="mx-auto max-w-[1280px] px-3 py-12 sm:px-6 lg:px-8"><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2563EB]">READY WHEN YOU ARE</p><div className="mt-2 flex flex-wrap items-end justify-between gap-4"><h1 className="text-4xl font-semibold leading-tight tracking-[-0.025em]">Your shopping bag</h1><button type="button" onClick={clearCart} className="text-sm font-medium text-slate-500 underline decoration-slate-300 underline-offset-4 hover:text-red-600">Clear bag</button></div>
       <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1.4fr_.8fr]">
         <section aria-label="Items in your bag" className="space-y-3 sm:space-y-4">
-          {items.map(({ product, quantity }) => <article key={product.slug} className="rounded-none border border-slate-200 bg-white p-3 sm:p-4">
+          {items.map(({ product, quantity }, index) => <article key={itemKeys[index]} className="rounded-none border border-slate-200 bg-white p-3 sm:p-4">
             <div className="flex items-start gap-3 sm:gap-4">
               <Link to={`/product/${product.id}`} aria-label={`View ${product.name}`} className="relative block aspect-square h-24 w-24 shrink-0 overflow-hidden rounded-none sm:h-28 sm:w-28">
                 <ProductArtwork product={product} imageClassName="block h-full w-full object-cover object-center" />

@@ -3,6 +3,7 @@ import ProductCard from "../components/products/ProductCard.jsx"
 import Hero from "../components/Hero.jsx"
 import { Link } from "../components/common/StorefrontLink.jsx"
 import { useCatalogStore } from "../store/useCatalogStore.js"
+import { createUniqueKeys } from "../utils/uniqueKeys.js"
 
 export default function HomePage() {
   const { products, categories, loadProducts } = useCatalogStore()
@@ -14,6 +15,12 @@ export default function HomePage() {
   const categoryTitle = (product) => categories.find((category) => (
     category.slug === (typeof product.category === "object" ? product.category?.slug : product.category)
   ))?.title || product.categoryTitle
+  const categoryKeys = createUniqueKeys(categories, (category) => (
+    category.categoryId ?? category.id ?? category._id ?? category.slug
+  ), "home-category")
+  const productKeys = createUniqueKeys(shortlist, (product) => (
+    product.productId ?? product.id ?? product._id ?? product.slug
+  ), "home-product")
   console.log("[HomePage Featured]", shortlist.map((product) => ({
     ...product,
     categoryTitle: categoryTitle(product),
@@ -27,13 +34,13 @@ export default function HomePage() {
     <section className="bg-[#F8FAFC]">
       <div className="mx-auto max-w-[1280px] px-3 py-16 sm:px-6 lg:px-8">
         <div className="flex items-end justify-between gap-4"><div><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2563EB]">YOUR WORLD, UPGRADED</p><h2 className="mt-2 text-[34px] font-semibold leading-tight tracking-[-0.02em] sm:text-[42px]">Inside the store. Start anywhere.</h2><p className="mt-2 text-sm font-normal leading-relaxed text-slate-500">Explore the things you use, play, and create.</p></div><Link to="/shop" className="hidden shrink-0 text-sm font-medium text-[#2563EB] sm:block">See everything →</Link></div>
-        {categories.length ? <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">{categories.map((category, index) => <Link key={category.slug} to={`/shop/${category.slug}`} className="group relative min-h-[170px] rounded-none border border-slate-200 bg-white p-4 shadow-none transition-colors hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] sm:p-6">{category.imageUrl && <img src={category.imageUrl} alt={category.title} loading="lazy" className="h-12 w-12 object-cover" />}<span className="absolute right-4 top-4 text-right text-[10px] text-slate-400 sm:right-6 sm:top-5">{String(index + 1).padStart(2, "0")}<span className="mt-1 block">{categoryCount(category.slug)} items</span></span><div className="mt-7"><h3 className="text-base font-semibold leading-snug sm:text-lg">{category.title}</h3><p className="mt-1 text-xs font-normal leading-relaxed text-slate-500">{category.tagline}</p></div><span aria-hidden className="absolute bottom-4 right-4 text-xl text-slate-400 transition group-hover:text-[#2563EB] sm:bottom-6 sm:right-6">↗</span></Link>)}</div> : <p className="mt-8 rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Data not available yet.</p>}
+        {categories.length ? <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">{categories.map((category, index) => <Link key={categoryKeys[index]} to={`/shop/${category.slug}`} className="group relative min-h-[170px] rounded-none border border-slate-200 bg-white p-4 shadow-none transition-colors hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] sm:p-6">{category.imageUrl && <img src={category.imageUrl} alt={category.title} loading="lazy" className="h-12 w-12 object-cover" />}<span className="absolute right-4 top-4 text-right text-[10px] text-slate-400 sm:right-6 sm:top-5">{String(index + 1).padStart(2, "0")}<span className="mt-1 block">{categoryCount(category.slug)} items</span></span><div className="mt-7"><h3 className="text-base font-semibold leading-snug sm:text-lg">{category.title}</h3><p className="mt-1 text-xs font-normal leading-relaxed text-slate-500">{category.tagline}</p></div><span aria-hidden className="absolute bottom-4 right-4 text-xl text-slate-400 transition group-hover:text-[#2563EB] sm:bottom-6 sm:right-6">↗</span></Link>)}</div> : <p className="mt-8 rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Data not available yet.</p>}
       </div>
     </section>
 
     <section id="shortlist" className="bg-white"><div className="mx-auto max-w-[1280px] px-3 py-16 sm:px-6 lg:px-8">
       <div className="flex items-end justify-between gap-4"><div><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2563EB]">THE SKYLARKSPLACE SHORTLIST</p><h2 className="mt-2 text-[36px] font-semibold leading-tight tracking-[-0.02em] sm:text-[42px]">Worth a closer look.</h2></div><Link to="/shop" className="hidden shrink-0 text-sm font-medium text-[#2563EB] sm:block">Shop all gadgets →</Link></div>
-      {shortlist.length ? <div className="mt-8 grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4 lg:gap-5">{shortlist.map((product) => <ProductCard key={product.slug} product={{ ...product, categoryTitle: categoryTitle(product) }} />)}</div> : <p className="mt-8 rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">No products available yet.</p>}
+      {shortlist.length ? <div className="mt-8 grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4 lg:gap-5">{shortlist.map((product, index) => <ProductCard key={productKeys[index]} product={{ ...product, categoryTitle: categoryTitle(product) }} />)}</div> : <p className="mt-8 rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">No products available yet.</p>}
     </div></section>
 
     <section className="relative overflow-hidden bg-[#0B1526] text-white"><span aria-hidden="true" className="pointer-events-none absolute right-[8%] top-1/2 -translate-y-1/2 select-none text-[390px] font-black leading-none text-[#1B2A42] opacity-70">N</span><div className="relative z-10 mx-auto flex min-h-[270px] max-w-[1280px] items-center px-6 py-16 sm:px-10 lg:px-10"><div className="max-w-[620px]"><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F5C518]">A LITTLE LESS SCROLLING. A LOT MORE GOOD STUFF.</p><h2 className="mt-4 text-[42px] font-semibold leading-tight tracking-[-0.02em] sm:text-[56px]">Tech should feel<br />like <span className="text-[#F5C518]">your</span> kind of thing.</h2><p className="mt-5 max-w-[520px] text-sm font-normal leading-relaxed text-slate-300">We pick the pieces that make everyday life a bit brighter, a bit easier, and a lot more yours.</p><Link to="/shop" className="mt-5 inline-flex text-sm font-medium text-[#F5C518]">Find your thing →</Link></div></div></section>

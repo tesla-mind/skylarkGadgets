@@ -26,6 +26,7 @@ import {
 import { formatNaira } from "../../utils/admin/constants.js"
 import { CSV_HEADERS, createCsvTemplate, parseCsv } from "../../utils/admin/csv.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
+import { createUniqueKeys } from "../../utils/uniqueKeys.js"
 
 const INPUT = "mt-1.5 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
 const CARD = "rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
@@ -35,10 +36,8 @@ function emptyForm() {
   return {
     name: "",
     brandId: "",
-    categoryIds: [],
+    categoryId: "",
     variants: [{ sku: "", price: "", attributes: [] }],
-    // Kept as preview-only values; the submit payload is explicitly whitelisted.
-    category: "",
     price: "",
     specs: [],
     description: "",
@@ -58,24 +57,24 @@ function formFromProduct(product, categories) {
     ? product.category
     : null
   const productCategories = Array.isArray(product.categories) ? product.categories : []
-  const categoryIds = (Array.isArray(product.categoryIds) ? product.categoryIds : productCategories)
-    .map((category) => typeof category === "object"
-      ? category?.categoryId ?? category?.id ?? category?._id
-      : category)
-    .filter((id) => id != null)
-    .map(String)
-  const categoryId = product.categoryId
-    ?? productCategory?.categoryId
-    ?? productCategory?.id
-    ?? productCategory?._id
+  const categoryIdentifiers = [
+    product.categoryId,
+    Array.isArray(product.categoryIds) ? product.categoryIds[0] : null,
+    productCategory,
+    productCategories[0],
+    product.category,
+  ].map((value) => {
+    const identifier = value && typeof value === "object"
+      ? value.categoryId ?? value.id ?? value._id ?? value.backendId
+      : value
+    return identifier == null ? "" : String(identifier).trim()
+  }).filter(Boolean)
   const categorySlug = productCategory?.slug
     || (typeof product.category === "string" ? product.category : "")
   const selectedCategory = categories.find((category) =>
-    (categoryId != null && String(category.id) === String(categoryId))
+    categoryIdentifiers.includes(String(category.backendId))
+    || categoryIdentifiers.includes(category.slug)
     || (categorySlug && category.slug === categorySlug))
-  const selectedCategoryIds = categoryIds.length
-    ? categoryIds
-    : selectedCategory?.backendId != null ? [String(selectedCategory.backendId)] : []
   const variants = Array.isArray(product.variants) && product.variants.length
     ? product.variants.map((variant) => ({
       sku: String(variant.sku || ""),
@@ -92,9 +91,8 @@ function formFromProduct(product, categories) {
   return {
     name: product.name || "",
     brandId: String(product.brandId ?? productBrand?.brandId ?? productBrand?.id ?? ""),
-    categoryIds: selectedCategoryIds,
+    categoryId: selectedCategory?.backendId == null ? "" : String(selectedCategory.backendId),
     variants,
-    category: selectedCategory?.id || selectedCategoryIds[0] || "",
     price: variants[0]?.price || "",
     specs: [],
     description: product.description || "",
@@ -258,6 +256,7 @@ export default function ProductForm({ productId, onDone }) {
   const [brands, setBrands] = useState([])
   const [attributes, setAttributes] = useState([])
   const [pendingImages, setPendingImages] = useState([])
+  const [imageUploadStatuses, setImageUploadStatuses] = useState({})
   const pendingImagesRef = useRef(pendingImages)
   pendingImagesRef.current = pendingImages
   const [loading, setLoading] = useState(true)
@@ -275,6 +274,7 @@ export default function ProductForm({ productId, onDone }) {
   const [csvMessage, setCsvMessage] = useState("")
   const [page, setPage] = useState(1)
   const [createdProductId, setCreatedProductId] = useState("")
+  const [createdVariantId, setCreatedVariantId] = useState("")
   const editing = Boolean(productId)
 
   useEffect(() => () => {
@@ -323,6 +323,20 @@ export default function ProductForm({ productId, onDone }) {
   const inactiveCount = items.filter((product) => !product.isActive).length
   const categoryCount = categories.length
   const activeCategories = categories.filter(isActiveCategory)
+  const brandOptions = brands.filter((brand) => toPositiveInteger(brand.backendId))
+  const brandKeys = createUniqueKeys(brandOptions, (brand) => brand.backendId || brand.key, "product-form-brand")
+  const categoryOptions = activeCategories.filter((category, index, availableCategories) => {
+    const categoryId = String(category.backendId || "").trim()
+    return Boolean(toPositiveInteger(categoryId))
+      && availableCategories.findIndex((candidate) => String(candidate.backendId || "").trim() === categoryId) === index
+  })
+  const categoryKeys = createUniqueKeys(categoryOptions, (category) => category.backendId || category.key, "product-form-category")
+  const attributeOptionsList = attributes.filter((attribute) => toPositiveInteger(attribute.backendId))
+  const attributeKeys = createUniqueKeys(attributeOptionsList, (attribute) => attribute.backendId || attribute.key, "product-form-attribute")
+  const visibleItemKeys = createUniqueKeys(visibleItems, (product) => (
+    product.backendId || product.productId || product.id || product._id || product.key
+  ), "product-form-item")
+  const csvRowKeys = createUniqueKeys(csvRows, (row) => row.rowNumber, "product-form-csv-row")
   const selectedPhoto = form.images[selectedImage] || ""
   const priceError = form.variants.some((variant) =>
     variant.price.trim() === "" || !Number.isFinite(Number(variant.price)) || Number(variant.price) < 0)
@@ -331,20 +345,21 @@ export default function ProductForm({ productId, onDone }) {
     && form.images.length <= 4
     && form.name.trim().length <= 150
     && brands.some((brand) => toPositiveInteger(brand.backendId) === toPositiveInteger(form.brandId))
-    && form.categoryIds.length > 0
-    && form.categoryIds.every((id) => activeCategories.some((category) => String(category.backendId) === id))
+    && activeCategories.some((category) => String(category.backendId) === form.categoryId)
     && form.variants.length > 0
     && form.variants.every((variant) => variant.sku.trim() && variant.sku.trim().length <= 100 && variant.price !== "")
     && !priceError,
   )
 
   function updateField(key, value) {
+    if (createdProductId) return
     setForm((current) => ({ ...current, [key]: value }))
     setErrors((current) => ({ ...current, [key]: "" }))
     setSuccess("")
   }
 
   function updateVariant(index, key, value) {
+    if (createdProductId) return
     setForm((current) => {
       const variants = current.variants.map((variant, variantIndex) =>
         variantIndex === index ? { ...variant, [key]: value } : variant)
@@ -355,6 +370,7 @@ export default function ProductForm({ productId, onDone }) {
   }
 
   function updateVariantAttribute(variantIndex, attributeIndex, key, value) {
+    if (createdProductId) return
     setForm((current) => ({
       ...current,
       variants: current.variants.map((variant, index) => index !== variantIndex ? variant : ({
@@ -373,20 +389,10 @@ export default function ProductForm({ productId, onDone }) {
     setErrors((current) => ({ ...current, variants: "" }))
   }
 
-  function changeCategories(categoryId, checked) {
-    setForm((current) => {
-      const categoryIds = checked
-        ? [...new Set([...current.categoryIds, categoryId])]
-        : current.categoryIds.filter((id) => id !== categoryId)
-      return { ...current, categoryIds, category: categoryIds[0] || "" }
-    })
-    setErrors((current) => ({ ...current, categoryIds: "" }))
-    setSuccess("")
-  }
-
   async function handleImageFiles(fileList) {
     const files = Array.from(fileList || [])
     if (!files.length) return
+    if (createdProductId) return
     setImageError("")
     setSuccess("")
     const slots = Math.max(0, 4 - form.images.length)
@@ -394,6 +400,11 @@ export default function ProductForm({ productId, onDone }) {
     if (slots === 0) return
 
     const accepted = files.slice(0, slots)
+    const empty = accepted.find((file) => !file.size)
+    if (empty) {
+      setImageError(`"${empty.name}" is empty.`)
+      return
+    }
     const invalid = accepted.find((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type))
     if (invalid) {
       setImageError(`"${invalid.name}" is not a JPG, PNG, or WEBP image.`)
@@ -407,6 +418,10 @@ export default function ProductForm({ productId, onDone }) {
         return { file: preparedFile, previewUrl: URL.createObjectURL(preparedFile) }
       }))
       setPendingImages((current) => [...current, ...prepared])
+      setImageUploadStatuses((current) => ({
+        ...current,
+        ...Object.fromEntries(prepared.map(({ previewUrl }) => [previewUrl, { status: "Waiting" }])),
+      }))
       setForm((current) => ({
         ...current,
         images: [...current.images, ...prepared.map((image) => image.previewUrl)].slice(0, 4),
@@ -419,12 +434,18 @@ export default function ProductForm({ productId, onDone }) {
   }
 
   function removeImage(index) {
+    if (createdProductId) return
     const image = form.images[index]
     const pending = pendingImages.find((item) => item.previewUrl === image)
     if (pending) {
       URL.revokeObjectURL(pending.previewUrl)
       setPendingImages((current) => current.filter((item) => item !== pending))
     }
+    setImageUploadStatuses((current) => {
+      const next = { ...current }
+      delete next[image]
+      return next
+    })
     setForm((current) => ({
       ...current,
       images: current.images.filter((_, imageIndex) => imageIndex !== index),
@@ -438,10 +459,61 @@ export default function ProductForm({ productId, onDone }) {
   }
 
   function setCover(index) {
+    if (createdProductId) return
     setForm((current) => ({
       ...current,
       images: [current.images[index], ...current.images.filter((_, imageIndex) => imageIndex !== index)],
     }))
+    setSelectedImage(0)
+  }
+
+  async function uploadExtraImage(pending, sortOrder, targetProductId, targetVariantId) {
+    setImageUploadStatuses((current) => ({
+      ...current,
+      [pending.previewUrl]: { status: "Uploading..." },
+    }))
+    try {
+      await uploadImage(targetProductId, pending.file, {
+        altText: form.name.trim(),
+        isPrimary: false,
+        sortOrder,
+        variantId: targetVariantId || undefined,
+      })
+      setImageUploadStatuses((current) => ({
+        ...current,
+        [pending.previewUrl]: { status: "Uploaded" },
+      }))
+      return true
+    } catch (error) {
+      setImageUploadStatuses((current) => ({
+        ...current,
+        [pending.previewUrl]: {
+          status: "Failed - Retry",
+          error: error.message || "Image upload failed.",
+        },
+      }))
+      return false
+    }
+  }
+
+  async function retryExtraImage(index) {
+    const previewUrl = form.images[index]
+    const pending = pendingImages.find((image) => image.previewUrl === previewUrl)
+    if (!pending || index === 0 || !createdProductId || busy) return
+    await uploadExtraImage(pending, index, createdProductId, createdVariantId)
+  }
+
+  function startNewProduct() {
+    pendingImages.forEach((image) => URL.revokeObjectURL(image.previewUrl))
+    setPendingImages([])
+    setImageUploadStatuses({})
+    setCreatedProductId("")
+    setCreatedVariantId("")
+    setForm(emptyForm())
+    setErrors({})
+    setImageError("")
+    setPageError("")
+    setSuccess("")
     setSelectedImage(0)
   }
 
@@ -453,10 +525,10 @@ export default function ProductForm({ productId, onDone }) {
     if (!brands.some((brand) => toPositiveInteger(brand.backendId) === toPositiveInteger(form.brandId))) {
       nextErrors.brandId = "Choose a brand."
     }
-    const selectedCategoryIds = form.categoryIds.map(toPositiveInteger)
-    if (!selectedCategoryIds.length || selectedCategoryIds.some((id) => id == null)
-      || selectedCategoryIds.some((id) => !activeCategories.some((category) => toPositiveInteger(category.backendId) === id))) {
-      nextErrors.categoryIds = "Choose at least one active category."
+    const selectedCategoryId = toPositiveInteger(form.categoryId)
+    if (selectedCategoryId == null
+      || !activeCategories.some((category) => toPositiveInteger(category.backendId) === selectedCategoryId)) {
+      nextErrors.categoryId = "Choose an active category."
     }
     if (!form.variants.length) nextErrors.variants = "Add at least one variant."
     const skuValues = form.variants.map((variant) => variant.sku.trim().toLocaleLowerCase())
@@ -512,15 +584,15 @@ export default function ProductForm({ productId, onDone }) {
     setPageError("")
     setSuccess("")
     if (isActive && !form.isActive) return
-    const isCreationRetry = Boolean(!editing && createdProductId)
-    if (!isCreationRetry && !validateProduct(isActive)) return
+    if (!editing && createdProductId) return
+    if (!validateProduct(isActive)) return
 
     const preparedImages = form.images.slice(0, 4)
     const payload = {
       name: form.name.trim(),
       description: form.description.trim() || null,
       brandId: toPositiveInteger(form.brandId),
-      categoryIds: form.categoryIds.map(toPositiveInteger),
+      categoryIds: [toPositiveInteger(form.categoryId)],
       variants: form.variants.map((variant) => ({
         sku: variant.sku.trim(),
         price: Number(variant.price),
@@ -534,11 +606,11 @@ export default function ProductForm({ productId, onDone }) {
     }
 
     setBusy(true)
+    let imageUploadsSucceeded = true
     try {
-      let savedId = editing ? productId : createdProductId
       if (editing) {
         const saved = await replaceProduct(productId, payload)
-        savedId = saved.backendId || saved.id
+        const savedId = saved.backendId || saved.id
         for (const [index, image] of preparedImages.entries()) {
           const pending = pendingImages.find((item) => item.previewUrl === image)
           if (!pending) continue
@@ -554,34 +626,54 @@ export default function ProductForm({ productId, onDone }) {
           setPendingImages((current) => current.filter((item) => item !== pending))
           URL.revokeObjectURL(pending.previewUrl)
         }
-      } else if (!isCreationRetry) {
-        const imageFiles = preparedImages.map((image) =>
-          pendingImages.find((pending) => pending.previewUrl === image)?.file).filter(Boolean)
-        const created = await createProduct(payload, imageFiles)
-        savedId = created.productId || created.backendId || created.id
-        setCreatedProductId(String(savedId))
-        setForm((current) => ({
-          ...current,
-          images: Array.isArray(created.images) ? created.images : [],
-        }))
-        pendingImages.forEach((image) => URL.revokeObjectURL(image.previewUrl))
-        setPendingImages([])
-        setSelectedImage(0)
+        await setProductStatus(savedId, Boolean(isActive && form.isActive))
+        setItems(await getProducts())
+        setSuccess(isActive ? "Product activated." : "Product saved as inactive.")
+        onDone?.()
+        return
       }
 
-      if (isActive && form.isActive) await setProductStatus(savedId, true)
-      else if (editing) await setProductStatus(savedId, false)
-      setItems(await getProducts())
-      setSuccess(isActive ? "Product activated." : "Product saved as inactive.")
-      if (editing) {
-        onDone?.()
-      } else {
-        setForm(emptyForm())
-        pendingImages.forEach((image) => URL.revokeObjectURL(image.previewUrl))
-        setPendingImages([])
-        setSelectedImage(0)
-        setCreatedProductId("")
+      const primaryPreview = preparedImages[0]
+      const primaryImage = pendingImages.find((pending) => pending.previewUrl === primaryPreview)
+      if (!primaryImage) throw new Error("Choose a primary image before creating the product.")
+      setImageUploadStatuses((current) => ({
+        ...current,
+        [primaryPreview]: { status: "Uploading..." },
+      }))
+      let created
+      try {
+        created = await createProduct(payload, primaryImage.file)
+      } catch (error) {
+        setImageUploadStatuses((current) => ({
+          ...current,
+          [primaryPreview]: { status: "Failed - Retry", error: error.message || "Primary image upload failed." },
+        }))
+        throw error
       }
+      const savedId = created.productId || created.backendId || created.id
+      const variantId = created.variantId
+        || created.variants?.[0]?.variantId
+        || created.variants?.[0]?.id
+        || created.variants?.[0]?._id
+      setCreatedProductId(String(savedId))
+      setCreatedVariantId(variantId ?? "")
+      setImageUploadStatuses((current) => ({
+        ...current,
+        [primaryPreview]: { status: "Primary uploaded" },
+      }))
+
+      for (let index = 1; index < preparedImages.length; index += 1) {
+        const pending = pendingImages.find((image) => image.previewUrl === preparedImages[index])
+        if (!pending || !(await uploadExtraImage(pending, index, savedId, variantId))) {
+          imageUploadsSucceeded = false
+        }
+      }
+
+      await setProductStatus(savedId, Boolean(isActive && form.isActive))
+      setItems(await getProducts())
+      setSuccess(imageUploadsSucceeded
+        ? "Product created and all selected images uploaded."
+        : "Product created. Some extra images failed; retry them below.")
     } catch (error) {
       setPageError(error.message || "Could not save this product.")
     } finally {
@@ -725,7 +817,7 @@ export default function ProductForm({ productId, onDone }) {
               <form onSubmit={(event) => { event.preventDefault(); submitProduct(true) }} className="space-y-4">
                 <section>
                   <div className="flex items-center justify-between gap-3">
-                    <label className="text-sm font-semibold">Product Images <span className="text-rose-600">*</span></label>
+                    <p className="text-sm font-semibold">Product Images <span className="text-rose-600">*</span></p>
                     <span className="text-xs font-medium tabular-nums text-slate-500">{form.images.length} / 4</span>
                   </div>
                   <div
@@ -738,8 +830,8 @@ export default function ProductForm({ productId, onDone }) {
                         <img src={image} alt={`${form.name || "Product"} photo ${index + 1}`} className="h-full w-full object-contain" />
                         {index === 0
                           ? <span className="absolute bottom-2 left-2 rounded-md bg-[#1456F0] px-2 py-1 text-[10px] font-bold text-white">Primary</span>
-                          : <button type="button" onClick={() => setCover(index)} className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-white/95 px-2 py-1 text-[10px] font-semibold text-slate-700 shadow-sm hover:text-[#1456F0]">Set Primary</button>}
-                        <button type="button" onClick={() => removeImage(index)} aria-label={`Remove product photo ${index + 1}`} className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full border border-slate-200 bg-white/95 text-slate-600 shadow-sm hover:text-rose-600">
+                          : <button type="button" disabled={Boolean(createdProductId)} onClick={() => setCover(index)} className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-white/95 px-2 py-1 text-[10px] font-semibold text-slate-700 shadow-sm hover:text-[#1456F0] disabled:opacity-50">Set Primary</button>}
+                        <button type="button" disabled={Boolean(createdProductId)} onClick={() => removeImage(index)} aria-label={`Remove product photo ${index + 1}`} className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full border border-slate-200 bg-white/95 text-slate-600 shadow-sm hover:text-rose-600 disabled:opacity-50">
                           <FiX aria-hidden />
                         </button>
                       </div>
@@ -748,7 +840,7 @@ export default function ProductForm({ productId, onDone }) {
                       <button
                         type="button"
                         onClick={() => fileRef.current?.click()}
-                        disabled={uploading}
+                        disabled={uploading || busy || Boolean(createdProductId)}
                         className="flex aspect-square flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 px-2 text-center transition hover:border-blue-400 hover:bg-blue-50/40 disabled:opacity-60"
                       >
                         <FiUpload aria-hidden className="text-lg text-slate-500" />
@@ -757,11 +849,39 @@ export default function ProductForm({ productId, onDone }) {
                       </button>
                     )}
                   </div>
-                  <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" aria-label="Add product images" onChange={(event) => { handleImageFiles(event.target.files); event.target.value = "" }} />
-                  <p className="mt-2 text-xs text-slate-500">JPG, PNG, or WEBP · Up to 4 images · Max 3 MB and 1600 × 1600 each · High-quality compression targets about 200 KB when feasible</p>
+                  {!editing && form.images.length > 0 && (
+                    <ul className="mt-3 space-y-2" aria-label="Image upload status">
+                      {form.images.map((image, index) => {
+                        const uploadStatus = imageUploadStatuses[image] || { status: "Waiting" }
+                        return (
+                          <li key={`${image.slice(0, 40)}-status-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                            <span className="font-medium text-slate-700">
+                              {index === 0 ? "Primary (required for /with-image)" : "Extra image (uploaded after create)"}
+                            </span>
+                            <span className={uploadStatus.status === "Failed - Retry" ? "font-semibold text-rose-600" : "text-slate-500"}>
+                              {uploadStatus.status}
+                            </span>
+                            {uploadStatus.error && <span role="alert" className="w-full text-rose-600">{uploadStatus.error}</span>}
+                            {uploadStatus.status === "Failed - Retry" && index > 0 && createdProductId && (
+                              <button type="button" disabled={busy} onClick={() => retryExtraImage(index)} className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-semibold text-blue-700 disabled:opacity-50">Retry</button>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+                  <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy || Boolean(createdProductId)} className="sr-only" aria-label="Add product images" onChange={(event) => { handleImageFiles(event.target.files); event.target.value = "" }} />
+                  <p className="mt-2 text-xs text-slate-500">First image is Primary (required for /with-image); remaining images upload after create · JPG, PNG, or WEBP · Up to 4 images · Max 3 MB and 1600 × 1600 each</p>
                   {imageError && <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{imageError}</p>}
                   {errors.images && <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{errors.images}</p>}
                 </section>
+
+                {createdProductId && (
+                  <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800">
+                    <span>Product created (ID: {createdProductId}). Extra-image failures can be retried above.</span>
+                    <button type="button" onClick={startNewProduct} className="rounded-md border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold">Create another product</button>
+                  </div>
+                )}
 
                 <div>
                   <label htmlFor="admin-name" className="text-sm font-semibold">Product Name <span className="text-rose-600">*</span></label>
@@ -774,30 +894,25 @@ export default function ProductForm({ productId, onDone }) {
                   <label htmlFor="admin-brand" className="text-sm font-semibold">Brand <span className="text-rose-600">*</span></label>
                   <select id="admin-brand" required value={form.brandId} onChange={(event) => updateField("brandId", event.target.value)} className={INPUT}>
                     <option value="">Select brand...</option>
-                    {brands.filter((brand) => toPositiveInteger(brand.backendId)).map((brand) => (
-                      <option key={brand.key} value={brand.backendId}>{brand.name || brand.title}</option>
+                    {brandOptions.map((brand, index) => (
+                      <option key={brandKeys[index]} value={brand.backendId}>{brand.name || brand.title}</option>
                     ))}
                   </select>
                   {!brands.length && <p className="mt-1 text-xs text-slate-500">No brands are available.</p>}
                   {errors.brandId && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.brandId}</p>}
                 </div>
 
-                <fieldset>
-                  <legend className="text-sm font-semibold">Categories <span className="text-rose-600">*</span></legend>
-                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                    {activeCategories.filter((category) => toPositiveInteger(category.backendId)).map((category) => {
-                      const categoryId = String(category.backendId)
-                      return (
-                        <label key={category.key} className="flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm text-slate-700">
-                          <input type="checkbox" checked={form.categoryIds.includes(categoryId)} onChange={(event) => changeCategories(categoryId, event.target.checked)} className="h-4 w-4 accent-[#1456F0]" />
-                          <span>{category.name || category.title}</span>
-                        </label>
-                      )
-                    })}
-                    {!activeCategories.length && <p className="text-xs text-slate-500">No active categories are available.</p>}
-                  </div>
-                  {errors.categoryIds && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.categoryIds}</p>}
-                </fieldset>
+                <div>
+                  <label htmlFor="admin-category" className="text-sm font-semibold">Category <span className="text-rose-600">*</span></label>
+                  <select id="admin-category" aria-required="true" aria-invalid={Boolean(errors.categoryId)} value={form.categoryId} onChange={(event) => updateField("categoryId", event.target.value)} className={INPUT}>
+                    <option value="">Select a category</option>
+                    {categoryOptions.map((category, index) => (
+                      <option key={categoryKeys[index]} value={String(category.backendId)}>{category.name || category.title}</option>
+                    ))}
+                  </select>
+                  {!categoryOptions.length && <p className="mt-1 text-xs text-slate-500">No active categories are available.</p>}
+                  {errors.categoryId && <p role="alert" className="mt-1 text-xs text-rose-600">{errors.categoryId}</p>}
+                </div>
 
                 <section>
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -831,18 +946,21 @@ export default function ProductForm({ productId, onDone }) {
                             const selectedAttribute = attributes.find((item) => String(item.backendId) === attribute.attributeId)
                             const options = attributeOptions(selectedAttribute || {}).filter((option) =>
                               toPositiveInteger(option.optionId ?? option.id ?? option._id))
+                            const optionKeys = createUniqueKeys(options, (option) => (
+                              option.optionId ?? option.id ?? option._id
+                            ), `product-form-option-${variantIndex}-${attributeIndex}`)
                             return (
                               <div key={`variant-${variantIndex}-attribute-${attributeIndex}`} className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                                 <select aria-label={`Variant ${variantIndex + 1} attribute`} value={attribute.attributeId} onChange={(event) => updateVariantAttribute(variantIndex, attributeIndex, "attributeId", event.target.value)} className={INPUT}>
                                   <option value="">Select attribute...</option>
-                                  {attributes.filter((item) => toPositiveInteger(item.backendId)).map((item) => <option key={item.key} value={item.backendId}>{item.name || item.title}</option>)}
+                                  {attributeOptionsList.map((item, index) => <option key={attributeKeys[index]} value={item.backendId}>{item.name || item.title}</option>)}
                                 </select>
                                 {options.length > 0 && (
                                   <select aria-label={`Variant ${variantIndex + 1} attribute option`} value={attribute.optionId} onChange={(event) => updateVariantAttribute(variantIndex, attributeIndex, "optionId", event.target.value)} className={INPUT}>
                                     <option value="">Select option...</option>
                                     {options.map((option, optionIndex) => {
                                       const optionId = option.optionId ?? option.id ?? option._id
-                                      return <option key={String(optionId ?? `option-${optionIndex}`)} value={optionId ?? ""}>{option.name || option.label || option.value}</option>
+                                      return <option key={optionKeys[optionIndex]} value={optionId ?? ""}>{option.name || option.label || option.value}</option>
                                     })}
                                     <option value="__custom__">Custom value</option>
                                   </select>
@@ -906,14 +1024,14 @@ export default function ProductForm({ productId, onDone }) {
                     <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition ${form.isActive ? "left-6" : "left-1"}`} />
                   </button>
                 </div>
-                <button type="button" disabled={!publishReady || !form.isActive || priceError || busy || uploading} onClick={() => submitProduct(true)} className="mt-4 min-h-11 w-full rounded-lg bg-[#1456F0] px-4 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
-                  {busy ? "Saving…" : "Activate Product"}
+                <button type="button" disabled={!publishReady || !form.isActive || priceError || busy || uploading || Boolean(createdProductId)} onClick={() => submitProduct(true)} className="mt-4 min-h-11 w-full rounded-lg bg-[#1456F0] px-4 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
+                  {createdProductId ? "Product Created" : busy ? "Saving…" : "Activate Product"}
                 </button>
                 <p className="mt-2 text-center text-xs text-slate-500">
                   {!publishReady ? "Fill all required (*) fields to activate" : !form.isActive ? "Turn on Active on Storefront to activate" : priceError ? "Enter a valid price to activate" : "Ready to activate"}
                 </p>
-                <button type="button" disabled={busy || uploading} onClick={() => submitProduct(false)} className="mt-3 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60">
-                  {busy ? "Saving…" : "Save as Inactive"}
+                <button type="button" disabled={busy || uploading || Boolean(createdProductId)} onClick={() => submitProduct(false)} className="mt-3 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60">
+                  {createdProductId ? "Product Created" : busy ? "Saving…" : "Save as Inactive"}
                 </button>
               </section>
             </aside>
@@ -941,8 +1059,8 @@ export default function ProductForm({ productId, onDone }) {
                       <tr><th className="py-3 pr-3">Product</th><th className="px-3 py-3">Category</th><th className="px-3 py-3">Condition</th><th className="px-3 py-3">Price</th><th className="px-3 py-3">Photos</th><th className="px-3 py-3">Status</th><th className="px-3 py-3 text-right">Actions</th></tr>
                     </thead>
                     <tbody>
-                      {visibleItems.map((product) => (
-                        <tr key={product.key} className="border-b border-slate-100 last:border-0">
+                      {visibleItems.map((product, index) => (
+                        <tr key={visibleItemKeys[index]} className="border-b border-slate-100 last:border-0">
                           <td className="py-3 pr-3">
                             <div className="flex min-w-0 items-center gap-3">
                               <ProductPhoto src={product.images?.[0] || product.image || product.imageUrl} alt="" className="h-10 w-10 rounded-md border border-slate-200" />
@@ -966,8 +1084,8 @@ export default function ProductForm({ productId, onDone }) {
                   </table>
                 </div>
                 <div className="mt-3 divide-y divide-slate-100 lg:hidden">
-                  {visibleItems.map((product) => (
-                    <article key={product.key} className="flex min-w-0 gap-3 py-3">
+                  {visibleItems.map((product, index) => (
+                    <article key={visibleItemKeys[index]} className="flex min-w-0 gap-3 py-3">
                       <ProductPhoto src={product.images?.[0] || product.image || product.imageUrl} alt="" className="h-14 w-14 shrink-0 rounded-md border border-slate-200" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2"><p className="break-words text-sm font-semibold">{product.name || "Data not available yet."}</p><ProductStatus isActive={product.isActive} /></div>
@@ -1015,8 +1133,8 @@ export default function ProductForm({ productId, onDone }) {
                     <tr><th className="px-3 py-2.5">Row</th><th className="px-3 py-2.5">Product</th><th className="px-3 py-2.5">Category</th><th className="px-3 py-2.5">Condition</th><th className="px-3 py-2.5">Photos</th><th className="px-3 py-2.5">Validation</th></tr>
                   </thead>
                   <tbody>
-                    {csvRows.map((row) => (
-                      <tr key={`${row.rowNumber}-${row.name}`} className="border-t border-slate-100">
+                    {csvRows.map((row, index) => (
+                      <tr key={csvRowKeys[index]} className="border-t border-slate-100">
                         <td className="px-3 py-3 tabular-nums text-slate-500">{row.rowNumber}</td>
                         <td className="px-3 py-3 font-medium">{row.name}</td>
                         <td className="px-3 py-3">{row.category}</td>

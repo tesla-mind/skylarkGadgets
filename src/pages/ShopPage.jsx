@@ -4,6 +4,7 @@ import { normalizeCategory } from "../utils/storefront/categories.js"
 import ProductCard from "../components/products/ProductCard.jsx"
 import { Link } from "../components/common/StorefrontLink.jsx"
 import { useCatalogStore } from "../store/useCatalogStore.js"
+import { createUniqueKeys } from "../utils/uniqueKeys.js"
 
 export default function ShopPage() {
   const { categorySlug } = useParams()
@@ -36,6 +37,12 @@ export default function ShopPage() {
     ...product,
     categoryTitle: product.categoryTitle || categories.find((item) => item.slug === categorySlugOf(product))?.title,
   }))
+  const categoryKeys = createUniqueKeys(categories, (entry) => (
+    entry.categoryId ?? entry.id ?? entry._id ?? entry.slug
+  ), "shop-category")
+  const productKeys = createUniqueKeys(displayProducts, (product) => (
+    product.productId ?? product.id ?? product._id ?? product.slug
+  ), "shop-product")
   console.log("[ShopPage Products]", displayProducts)
 
   return <main className="bg-[#F8FAFC]">
@@ -45,7 +52,7 @@ export default function ShopPage() {
         <div className="relative w-full min-w-0 md:max-w-[600px] md:flex-1 lg:max-w-[700px] xl:max-w-[760px]">
           <nav aria-label="Product categories" className="flex flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden scroll-smooth overscroll-x-contain py-1 [scrollbar-width:thin]">
             <Link to="/shop" aria-current={!normalizedCategory ? "page" : undefined} className={`inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium ${!normalizedCategory ? "border-[#2563EB] bg-[#2563EB] text-white" : "border-slate-200 bg-white hover:border-[#2563EB]"}`}>All ({products.length})</Link>
-            {categories.map((entry) => <Link key={entry.slug} to={`/shop/${entry.slug}`} aria-current={normalizedCategory === entry.slug ? "page" : undefined} className={`inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium ${normalizedCategory === entry.slug ? "border-[#2563EB] bg-[#2563EB] text-white" : "border-slate-200 bg-white hover:border-[#2563EB]"}`}>{entry.title} ({productCount(entry.slug)})</Link>)}
+            {categories.map((entry, index) => <Link key={categoryKeys[index]} to={`/shop/${entry.slug}`} aria-current={normalizedCategory === entry.slug ? "page" : undefined} className={`inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium ${normalizedCategory === entry.slug ? "border-[#2563EB] bg-[#2563EB] text-white" : "border-slate-200 bg-white hover:border-[#2563EB]"}`}>{entry.title} ({productCount(entry.slug)})</Link>)}
           </nav>
           <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[#F8FAFC] to-transparent" />
         </div>
@@ -57,7 +64,7 @@ export default function ShopPage() {
           </label>
         </div>
       </div>
-      {displayProducts.length ? <div className="mt-8 grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">{displayProducts.map((product) => <ProductCard key={product.slug || product.id} product={product} />)}</div> : <div className="mt-10 rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center"><h2 className="text-2xl font-semibold tracking-[-0.02em]">No products available yet.</h2><p className="mt-2 text-sm leading-relaxed text-slate-500">Catalog data is not available yet.</p>{normalizedCategory && <Link to="/shop" className="mt-5 inline-flex rounded-lg bg-[#2563EB] px-5 py-3 text-sm font-medium text-white">Browse all products</Link>}</div>}
+      {displayProducts.length ? <div className="mt-8 grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">{displayProducts.map((product, index) => <ProductCard key={productKeys[index]} product={product} />)}</div> : <div className="mt-10 rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center"><h2 className="text-2xl font-semibold tracking-[-0.02em]">No products available yet.</h2><p className="mt-2 text-sm leading-relaxed text-slate-500">Catalog data is not available yet.</p>{normalizedCategory && <Link to="/shop" className="mt-5 inline-flex rounded-lg bg-[#2563EB] px-5 py-3 text-sm font-medium text-white">Browse all products</Link>}</div>}
     </section>
   </main>
 }

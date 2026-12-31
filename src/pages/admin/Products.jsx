@@ -4,6 +4,7 @@ import { FiEdit2, FiPlus, FiSearch } from "react-icons/fi"
 import { getCategories, getProducts, setProductStatus } from "../../utils/admin/api.js"
 import { formatNaira } from "../../utils/admin/constants.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
+import { createUniqueKeys } from "../../utils/uniqueKeys.js"
 
 const STATUS_FILTERS = ["All", "Active", "Inactive"]
 
@@ -76,6 +77,13 @@ export default function Products({ onAdd, onEdit }) {
     if (statusFilter === "Inactive" && product.isActive) return false
     return true
   }), [categoryFilter, items, searchQuery, statusFilter])
+  const categoryOptions = [{ key: "category-all", slug: "all", title: "All categories" }, ...categories]
+  const categoryKeys = createUniqueKeys(categoryOptions, (category) => (
+    category.backendId || category.key || category.slug
+  ), "admin-category")
+  const productKeys = createUniqueKeys(shown, (product) => (
+    product.backendId || product.productId || product.id || product._id || product.key
+  ), "admin-product")
   console.log("[AdminProducts]", shown)
 
   async function toggle(product) {
@@ -110,10 +118,10 @@ export default function Products({ onAdd, onEdit }) {
           <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search products or category..." className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30" />
         </label>
         <div className="mt-1 flex flex-wrap gap-2">
-          {[{ key: "category-all", slug: "all", title: "All categories" }, ...categories].map((category) => {
+          {categoryOptions.map((category, index) => {
             const active = categoryFilter === category.slug
             return (
-              <button key={category.key} type="button" aria-pressed={active} onClick={() => setCategoryFilter(category.slug)} className={`min-h-9 rounded-full border px-3 text-xs font-semibold transition ${active ? "border-[#1456F0] bg-[#1456F0] text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
+              <button key={categoryKeys[index]} type="button" aria-pressed={active} onClick={() => setCategoryFilter(category.slug)} className={`min-h-9 rounded-full border px-3 text-xs font-semibold transition ${active ? "border-[#1456F0] bg-[#1456F0] text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
                 {category.title}
               </button>
             )
@@ -143,8 +151,8 @@ export default function Products({ onAdd, onEdit }) {
                 <tr><th className="px-4 py-3">Product</th><th className="px-3 py-3">Category</th><th className="px-3 py-3">Condition</th><th className="px-3 py-3">Price</th><th className="px-3 py-3">Photos</th><th className="px-3 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr>
               </thead>
               <tbody>
-                {shown.map((product) => (
-                  <tr key={product.key} className="border-b border-slate-100 last:border-0">
+                {shown.map((product, index) => (
+                  <tr key={productKeys[index]} className="border-b border-slate-100 last:border-0">
                     <td className="px-4 py-3">
                       <div className="flex min-w-0 items-center gap-3">
                         <ProductImage product={product} className="h-11 w-11" />
@@ -171,8 +179,8 @@ export default function Products({ onAdd, onEdit }) {
             </table>
           </div>
           <div className="divide-y divide-slate-100 lg:hidden">
-            {shown.map((product) => (
-              <article key={product.key} className="flex min-w-0 gap-3 p-3 sm:p-4">
+            {shown.map((product, index) => (
+              <article key={productKeys[index]} className="flex min-w-0 gap-3 p-3 sm:p-4">
                 <ProductImage product={product} className="h-16 w-16" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">

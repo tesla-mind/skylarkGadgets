@@ -10,6 +10,7 @@ import { Link } from "../components/common/StorefrontLink.jsx"
 import { buildSingleProductOrderUrl } from "../utils/storefront/whatsapp.js"
 import { productService } from "../services/productService.js"
 import { useCatalogStore } from "../store/useCatalogStore.js"
+import { createUniqueKeys } from "../utils/uniqueKeys.js"
 
 function formatVariantAttributes(attributes) {
   if (Array.isArray(attributes)) {
@@ -28,10 +29,6 @@ function formatVariantAttributes(attributes) {
     }).filter(Boolean).join(" · ")
   }
   return ""
-}
-
-function getVariantKey(variant, index) {
-  return String(variant.id ?? variant.variantId ?? variant.sku ?? index)
 }
 
 export default function ProductDetailPage() {
@@ -74,18 +71,28 @@ export default function ProductDetailPage() {
   const categoryValue = typeof product.category === "object" ? product.category?.slug : product.category
   const category = categories.find((entry) => entry.slug === categoryValue)
   const related = products.filter((entry) => String(entry.id) !== String(product.id)).slice(0, 4)
+  const relatedKeys = createUniqueKeys(related, (entry) => (
+    entry.productId || entry.id || entry._id || entry.slug
+  ), "related-product")
   console.log("[ProductDetailPage Product]", product)
   console.log("[ProductDetailPage Related]", related)
   const productImages = product.imageGallery?.length
     ? product.imageGallery
     : product.imageUrl ? [{ imageFile: product.imageUrl, imageUrl: product.imageUrl }] : []
+  const imageKeys = createUniqueKeys(productImages, (image) => (
+    image.imageFile || image.imageUrl
+  ), "product-image")
   const variants = Array.isArray(product.variants) ? product.variants : []
-  const selectedVariant = variants.find((variant, index) => (
+  const variantKeys = createUniqueKeys(variants, (variant) => (
+    variant.variantId || variant.id || variant.sku
+  ), "product-variant")
+  const selectedVariantIndex = variants.findIndex((variant, index) => (
     variantSelection.productId === product.id
-    && variantSelection.key === getVariantKey(variant, index)
-  )) || variants[0] || null
+    && variantSelection.key === variantKeys[index]
+  ))
+  const selectedVariant = variants[selectedVariantIndex] || variants[0] || null
   const selectedVariantKey = selectedVariant
-    ? getVariantKey(selectedVariant, variants.indexOf(selectedVariant))
+    ? variantKeys[variants.indexOf(selectedVariant)]
     : ""
   const selectedFile = selectedGallery?.productId === product.id ? selectedGallery.imageFile : null
   const selectedImage = productImages.find((image) => image.imageFile === selectedFile) || productImages[0]
@@ -112,7 +119,7 @@ export default function ProductDetailPage() {
             ? <ProductArtwork product={displayedProduct} imageClassName="h-[80%] w-[80%] object-contain" />
             : <p className="text-sm text-slate-500">No product image available.</p>}
         </div>
-        {productImages.length > 1 && <div aria-label={`${product.name} photos`} className="mt-3 flex flex-wrap gap-2">{productImages.map((image, index) => <button key={`${image.imageFile}-${index}`} type="button" aria-label={`Show ${product.name} photo ${index + 1}`} aria-pressed={selectedImage?.imageFile === image.imageFile} onClick={() => setSelectedGallery({ productId: product.id, imageFile: image.imageFile })} className={`h-16 w-16 overflow-hidden rounded-lg border p-1 ${selectedImage?.imageFile === image.imageFile ? "border-[#2563EB] ring-2 ring-[#2563EB]/20" : "border-slate-200"}`}><ProductArtwork product={{ ...product, imageFile: image.imageFile, imageUrl: image.imageUrl }} imageClassName="h-full w-full object-contain" /></button>)}</div>}
+        {productImages.length > 1 && <div aria-label={`${product.name} photos`} className="mt-3 flex flex-wrap gap-2">{productImages.map((image, index) => <button key={imageKeys[index]} type="button" aria-label={`Show ${product.name} photo ${index + 1}`} aria-pressed={selectedImage?.imageFile === image.imageFile} onClick={() => setSelectedGallery({ productId: product.id, imageFile: image.imageFile })} className={`h-16 w-16 overflow-hidden rounded-lg border p-1 ${selectedImage?.imageFile === image.imageFile ? "border-[#2563EB] ring-2 ring-[#2563EB]/20" : "border-slate-200"}`}><ProductArtwork product={{ ...product, imageFile: image.imageFile, imageUrl: image.imageUrl }} imageClassName="h-full w-full object-contain" /></button>)}</div>}
       </div>
       <div className="flex flex-col justify-center">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2563EB]">{product.brand?.name || product.brand || "Brand pending"} • {category?.title || product.categoryTitle || "Category pending"}</p>
@@ -123,14 +130,14 @@ export default function ProductDetailPage() {
         {product.description && <section className="mt-6"><h2 className="text-sm font-semibold">About this product</h2><p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">{product.description}</p></section>}
         {variants.length > 1 && <label className="mt-6 block text-sm font-semibold">Choose an option
           <select value={selectedVariantKey} onChange={(event) => setVariantSelection({ productId: product.id, key: event.target.value })} className="mt-2 h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal">
-            {variants.map((variant, index) => <option key={getVariantKey(variant, index)} value={getVariantKey(variant, index)}>{variant.sku || `Option ${index + 1}`} · {formatNaira(variant.price)}</option>)}
+            {variants.map((variant, index) => <option key={variantKeys[index]} value={variantKeys[index]}>{variant.sku || `Option ${index + 1}`} · {formatNaira(variant.price)}</option>)}
           </select>
         </label>}
         {variants.length > 0 && <section className="mt-6"><h2 className="text-sm font-semibold">Variants and stock</h2><ul className="mt-3 space-y-3">{variants.map((variant, index) => {
           const attributes = formatVariantAttributes(variant.attributes)
           const stock = variant.stock ?? variant.quantity
-          const isSelected = getVariantKey(variant, index) === selectedVariantKey
-          return <li key={getVariantKey(variant, index)} className={`rounded-lg border p-3 ${isSelected ? "border-blue-400 bg-blue-50/40" : "border-slate-200"}`}>
+          const isSelected = variantKeys[index] === selectedVariantKey
+          return <li key={variantKeys[index]} className={`rounded-lg border p-3 ${isSelected ? "border-blue-400 bg-blue-50/40" : "border-slate-200"}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="text-sm font-semibold">{variant.sku ? `SKU: ${variant.sku}` : `Option ${index + 1}`}</p>
               <p className="text-sm font-semibold">{formatNaira(variant.price)}</p>
@@ -146,6 +153,6 @@ export default function ProductDetailPage() {
         <div className="mt-7 grid grid-cols-3 gap-3 border-t border-slate-100 pt-5 text-center text-[11px] text-slate-500"><span>Genuine products</span><span>Delivery nationwide</span><span>Here when you need us</span></div>
       </div>
     </section>
-    <section className="bg-[#F8FAFC]"><div className="mx-auto max-w-[1280px] px-3 py-12 sm:px-6 lg:px-8"><h2 className="text-2xl font-semibold leading-tight tracking-[-0.02em]">Worth a closer look.</h2>{related.length ? <div className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4 lg:gap-5">{related.map((entry) => <ProductCard key={entry.slug || entry.id} product={{ ...entry, categoryTitle: entry.categoryTitle || categories.find((item) => item.slug === (typeof entry.category === "object" ? entry.category?.slug : entry.category))?.title }} />)}</div> : <p className="mt-6 text-sm text-slate-500">No related products available yet.</p>}</div></section>
+    <section className="bg-[#F8FAFC]"><div className="mx-auto max-w-[1280px] px-3 py-12 sm:px-6 lg:px-8"><h2 className="text-2xl font-semibold leading-tight tracking-[-0.02em]">Worth a closer look.</h2>{related.length ? <div className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4 lg:gap-5">{related.map((entry, index) => <ProductCard key={relatedKeys[index]} product={{ ...entry, categoryTitle: entry.categoryTitle || categories.find((item) => item.slug === (typeof entry.category === "object" ? entry.category?.slug : entry.category))?.title }} />)}</div> : <p className="mt-6 text-sm text-slate-500">No related products available yet.</p>}</div></section>
   </main>
 }

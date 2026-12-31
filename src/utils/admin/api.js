@@ -423,10 +423,7 @@ function productContractPayload({ name, description, brandId, categoryIds, varia
   if (!Array.isArray(categoryIds) || categoryIds.length === 0) {
     throw new Error("Choose at least one category.")
   }
-  const parsedCategoryIds = categoryIds.map((id) => positiveInteger(id, "Category ID"))
-  if (new Set(parsedCategoryIds).size !== parsedCategoryIds.length) {
-    throw new Error("Choose each category only once.")
-  }
+  const parsedCategoryIds = [...new Set(categoryIds.map((id) => positiveInteger(id, "Category ID")))]
   if (!Array.isArray(variants) || variants.length === 0) {
     throw new Error("Add at least one variant.")
   }
@@ -485,6 +482,9 @@ export function validateProductImages(images) {
   }
   const maxBytes = 3 * 1024 * 1024
   for (const file of files) {
+    if (!file.size) {
+      throw new Error(`${file.name || "Each image"} must not be empty.`)
+    }
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       throw new Error(`${file.name || "Each image"} must be JPEG, PNG, or WEBP.`)
     }
@@ -496,26 +496,43 @@ export function validateProductImages(images) {
 }
 
 function unwrapSavedProduct(response) {
-  const saved = response?.data ?? response
+  const saved = response?.product
+    || response?.data?.product
+    || response?.data?.data
+    || response?.data
+    || response
   const productId = saved?.id || saved?.productId || saved?._id
   if (productId == null || String(productId).trim() === "") {
     throw new Error("The product response did not include an id.")
   }
+  const variant = Array.isArray(saved.variants) ? saved.variants[0] : null
+  const variantId = saved.variantId
+    ?? variant?.variantId
+    ?? variant?.id
+    ?? variant?._id
+    ?? response?.variantId
+    ?? response?.data?.variantId
   return {
     ...normalizeProduct(saved),
     id: String(productId),
     backendId: String(productId),
     productId: String(productId),
+    ...(variantId == null ? {} : { variantId }),
   }
 }
 
 export async function createProduct(product, images) {
   const payload = productContractPayload(product)
-  const files = validateProductImages(images)
+  const files = validateProductImages(Array.isArray(images) ? images : [images])
+  if (files.length !== 1) throw new Error("Choose exactly one primary image for product creation.")
+  const serializedProduct = JSON.stringify(payload)
+  if (new TextEncoder().encode(serializedProduct).byteLength > 64 * 1024) {
+    throw new Error("Product details exceed the 64 KiB upload limit.")
+  }
   const formData = new FormData()
-  formData.append("payload", JSON.stringify(payload))
-  files.forEach((file) => formData.append("images", file))
-  const response = await request("/products", { method: "POST", data: formData })
+  formData.append("product", serializedProduct)
+  formData.append("image", files[0])
+  const response = await request("/products/with-image", { method: "POST", data: formData })
   return unwrapSavedProduct(response)
 }
 
@@ -536,6 +553,7 @@ export async function uploadImage(productId, file, {
   altText = "",
   isPrimary = false,
   sortOrder = 0,
+  variantId,
 } = {}) {
   if (!productId) throw new Error("Save the product before uploading its images.")
   if (file.size > 3 * 1024 * 1024) throw new Error("Images must be 3 MB or smaller.")
@@ -549,7 +567,7 @@ export async function uploadImage(productId, file, {
 
   const authorizationData = await request(
     `/products/${encodeURIComponent(productId)}/images/upload-authorizations`,
-    { method: "POST", data: {} },
+    { method: "POST", data: variantId == null ? {} : { variantId } },
   )
   const authorization = authorizationData?.authorization
     || authorizationData?.data?.authorization
@@ -637,6 +655,7 @@ export async function uploadImage(productId, file, {
     isPrimary,
     sortOrder,
   }
+  if (variantId != null) registration.variantId = variantId
   if (!registration.authorizationId || !registration.publicId || !registration.version
     || !/^[a-f\d]{40}$/i.test(String(registration.signature || ""))) {
     throw new Error("The upload response is missing required image registration details.")

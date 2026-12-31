@@ -4,6 +4,7 @@ import { FiArrowRight, FiBox, FiPlus, FiTag, FiFileText } from "react-icons/fi"
 import { getCategories, getProducts } from "../../utils/admin/api.js"
 import { formatNaira } from "../../utils/admin/constants.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
+import { createUniqueKeys } from "../../utils/uniqueKeys.js"
 
 export default function Overview({ onAdd, onEdit, onGoProducts }) {
   const context = useOutletContext() || {}
@@ -38,6 +39,12 @@ export default function Overview({ onAdd, onEdit, onGoProducts }) {
     .filter((product) => productMatchesSearch(product, searchQuery))
     .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime())
     .slice(0, 5), [products, searchQuery])
+  const categoryKeys = createUniqueKeys(categories, (category) => (
+    category.backendId || category.key || category.slug
+  ), "overview-category")
+  const recentProductKeys = createUniqueKeys(recent, (product) => (
+    product.backendId || product.productId || product.id || product._id || product.key
+  ), "overview-product")
   console.log("[AdminOverview RecentProducts]", recent)
 
   const metrics = [
@@ -82,12 +89,12 @@ export default function Overview({ onAdd, onEdit, onGoProducts }) {
                 <button type="button" onClick={onGoProducts} className="shrink-0 text-xs font-semibold text-blue-700 hover:text-blue-800">View catalog <FiArrowRight aria-hidden className="ml-1 inline" /></button>
               </div>
               <div className="divide-y divide-slate-100 px-4 sm:px-5">
-                {categories.length ? categories.map((category) => {
+                {categories.length ? categories.map((category, index) => {
                   const count = products.filter((product) => product.category === category.slug).length
                   const activeCount = products.filter((product) => product.category === category.slug && product.isActive).length
                   const width = products.length ? `${Math.max(4, (count / products.length) * 100)}%` : "0%"
                   return (
-                    <div key={category.key} className="flex items-center gap-3 py-3">
+                    <div key={categoryKeys[index]} className="flex items-center gap-3 py-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2 text-sm"><span className="truncate font-medium">{category.title}</span><span className="shrink-0 text-xs tabular-nums text-slate-500">{activeCount} active · {count} total</span></div>
                         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-[#1456F0]" style={{ width }} /></div>
@@ -105,10 +112,10 @@ export default function Overview({ onAdd, onEdit, onGoProducts }) {
               </div>
               {recent.length ? (
                 <ul className="divide-y divide-slate-100">
-                  {recent.map((product) => {
+                  {recent.map((product, index) => {
                     const image = product.images?.[0] || product.image || product.imageUrl
                     return (
-                      <li key={product.key} className="flex min-w-0 items-center gap-3 px-4 py-3 sm:px-5">
+                      <li key={recentProductKeys[index]} className="flex min-w-0 items-center gap-3 px-4 py-3 sm:px-5">
                         <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
                           {image ? <img src={image} alt="" className="h-full w-full object-contain" /> : <span aria-hidden className="h-5 w-5 rounded border border-dashed border-slate-300" />}
                         </span>

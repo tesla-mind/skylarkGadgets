@@ -44,10 +44,12 @@ function unwrapProductResponse(data) {
 }
 
 function normalizeCategory(category) {
+  const categoryId = category?.categoryId ?? category?.id ?? category?._id
+  const slug = typeof category?.slug === "string" ? category.slug.trim() : ""
   return {
     ...category,
-    slug: category.slug || category.id || category._id || "",
-    title: category.title || category.name || category.label || "",
+    slug: slug || (categoryId == null ? "" : String(categoryId)),
+    title: category?.title || category?.name || category?.label || "",
   }
 }
 

@@ -75,6 +75,16 @@ function logGetResponse(response, config = response?.config) {
 }
 
 apiClient.interceptors.request.use((config) => {
+  if (typeof FormData !== "undefined" && config.data instanceof FormData) {
+    config.headers = config.headers || {}
+    if (typeof config.headers.setContentType === "function") {
+      config.headers.setContentType(false)
+    } else {
+      delete config.headers["Content-Type"]
+      delete config.headers["content-type"]
+      config.headers["Content-Type"] = false
+    }
+  }
   if (isLoginRequest(config) || typeof sessionStorage === "undefined") return config
 
   const token = sessionStorage.getItem(ADMIN_TOKEN_KEY)

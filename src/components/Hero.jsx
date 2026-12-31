@@ -3,6 +3,7 @@ import { formatNaira } from "../data/catalog.js"
 import { Link } from "./common/StorefrontLink.jsx"
 import { ProductArtwork } from "./products/ProductArtwork.jsx"
 import { useCatalogStore } from "../store/useCatalogStore.js"
+import { createUniqueKeys } from "../utils/uniqueKeys.js"
 
 const ANIMATION_DURATION = 5000
 
@@ -154,6 +155,10 @@ function StorefrontScene({ svgRef, isDesktop }) {
 }
 
 function ShowcasePanel({ categories, isInteractive, panelRef, products }) {
+  const productKeys = createUniqueKeys(products, (product) => (
+    product.productId || product.id || product._id || product.slug
+  ), "hero-product")
+
   return (
     <div
       ref={panelRef}
@@ -175,7 +180,7 @@ function ShowcasePanel({ categories, isInteractive, panelRef, products }) {
 
       {products.length > 0 ? (
         <div className="grid grid-cols-2 gap-2">
-          {products.map((product) => {
+          {products.map((product, index) => {
             const productId = product.productId ?? product.id ?? product._id
             const productUrl = productId == null || String(productId).trim() === ""
               ? "/shop"
@@ -195,7 +200,7 @@ function ShowcasePanel({ categories, isInteractive, panelRef, products }) {
 
             return (
               <Link
-                key={productId ?? product.slug}
+                key={productKeys[index]}
                 to={productUrl}
                 aria-label={`${product.name}, ${price}`}
                 className="group flex min-w-0 items-center gap-2.5 rounded-xl overflow-hidden border border-white/10 bg-[#101D33]/90 p-1.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F5C518] hover:bg-[#13233D] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5C518]"
