@@ -16,13 +16,13 @@ import {
   getCategories,
   getProduct,
   getProducts,
-  createProduct,
   replaceProduct,
   saveProduct,
   setProductStatus,
   uploadImage,
-  validateProductImages,
 } from "../../utils/admin/api.js"
+import { apiClient } from "../../services/apiClient.js"
+import { createProductWithImages } from "../../services/productUpload.js"
 import { formatNaira } from "../../utils/admin/constants.js"
 import { CSV_HEADERS, createCsvTemplate, parseCsv } from "../../utils/admin/csv.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
@@ -256,7 +256,6 @@ export default function ProductForm({ productId, onDone }) {
   const [brands, setBrands] = useState([])
   const [attributes, setAttributes] = useState([])
   const [pendingImages, setPendingImages] = useState([])
-  const [imageUploadStatuses, setImageUploadStatuses] = useState({})
   const pendingImagesRef = useRef(pendingImages)
   pendingImagesRef.current = pendingImages
   const [loading, setLoading] = useState(true)
@@ -269,12 +268,13 @@ export default function ProductForm({ productId, onDone }) {
   const [uploading, setUploading] = useState(false)
   const [success, setSuccess] = useState("")
   const [selectedImage, setSelectedImage] = useState(0)
+  const [primaryIndex, setPrimaryIndex] = useState(0)
+  const [uploadWarning, setUploadWarning] = useState("")
   const [csvRows, setCsvRows] = useState([])
   const [csvError, setCsvError] = useState("")
   const [csvMessage, setCsvMessage] = useState("")
   const [page, setPage] = useState(1)
   const [createdProductId, setCreatedProductId] = useState("")
-  const [createdVariantId, setCreatedVariantId] = useState("")
   const editing = Boolean(productId)
 
   useEffect(() => () => {
@@ -396,10 +396,11 @@ export default function ProductForm({ productId, onDone }) {
     setImageError("")
     setSuccess("")
     const slots = Math.max(0, 4 - form.images.length)
-    if (files.length > slots) setImageError("Maximum 4 images allowed per product.")
-    if (slots === 0) return
-
-    const accepted = files.slice(0, slots)
+    if (files.length > slots) {
+      setImageError("Maximum 4 images allowed per product.")
+      return
+    }
+    const accepted = files
     const empty = accepted.find((file) => !file.size)
     if (empty) {
       setImageError(`"${empty.name}" is empty.`)
@@ -410,18 +411,21 @@ export default function ProductForm({ productId, onDone }) {
       setImageError(`"${invalid.name}" is not a JPG, PNG, or WEBP image.`)
       return
     }
+    if (!editing) {
+      const tooLarge = accepted.find((file) => file.size > 10 * 1024 * 1024)
+      if (tooLarge) {
+        setImageError(`"${tooLarge.name}" exceeds the 10 MiB image limit.`)
+        return
+      }
+    }
 
     setUploading(true)
     try {
       const prepared = await Promise.all(accepted.map(async (file) => {
-        const preparedFile = await prepareProductImage(file)
+        const preparedFile = editing ? await prepareProductImage(file) : file
         return { file: preparedFile, previewUrl: URL.createObjectURL(preparedFile) }
       }))
       setPendingImages((current) => [...current, ...prepared])
-      setImageUploadStatuses((current) => ({
-        ...current,
-        ...Object.fromEntries(prepared.map(({ previewUrl }) => [previewUrl, { status: "Waiting" }])),
-      }))
       setForm((current) => ({
         ...current,
         images: [...current.images, ...prepared.map((image) => image.previewUrl)].slice(0, 4),
@@ -441,15 +445,15 @@ export default function ProductForm({ productId, onDone }) {
       URL.revokeObjectURL(pending.previewUrl)
       setPendingImages((current) => current.filter((item) => item !== pending))
     }
-    setImageUploadStatuses((current) => {
-      const next = { ...current }
-      delete next[image]
-      return next
-    })
     setForm((current) => ({
       ...current,
       images: current.images.filter((_, imageIndex) => imageIndex !== index),
     }))
+    setPrimaryIndex((current) => {
+      if (index < current) return current - 1
+      if (index === current) return Math.max(0, current - 1)
+      return current
+    })
     setSelectedImage((current) => {
       if (index < current) return current - 1
       if (index === current) return Math.max(0, current - 1)
@@ -458,63 +462,23 @@ export default function ProductForm({ productId, onDone }) {
     setImageError("")
   }
 
-  function setCover(index) {
+  function setPrimary(index) {
     if (createdProductId) return
-    setForm((current) => ({
-      ...current,
-      images: [current.images[index], ...current.images.filter((_, imageIndex) => imageIndex !== index)],
-    }))
-    setSelectedImage(0)
-  }
-
-  async function uploadExtraImage(pending, sortOrder, targetProductId, targetVariantId) {
-    setImageUploadStatuses((current) => ({
-      ...current,
-      [pending.previewUrl]: { status: "Uploading..." },
-    }))
-    try {
-      await uploadImage(targetProductId, pending.file, {
-        altText: form.name.trim(),
-        isPrimary: false,
-        sortOrder,
-        variantId: targetVariantId || undefined,
-      })
-      setImageUploadStatuses((current) => ({
-        ...current,
-        [pending.previewUrl]: { status: "Uploaded" },
-      }))
-      return true
-    } catch (error) {
-      setImageUploadStatuses((current) => ({
-        ...current,
-        [pending.previewUrl]: {
-          status: "Failed - Retry",
-          error: error.message || "Image upload failed.",
-        },
-      }))
-      return false
-    }
-  }
-
-  async function retryExtraImage(index) {
-    const previewUrl = form.images[index]
-    const pending = pendingImages.find((image) => image.previewUrl === previewUrl)
-    if (!pending || index === 0 || !createdProductId || busy) return
-    await uploadExtraImage(pending, index, createdProductId, createdVariantId)
+    setPrimaryIndex(index)
   }
 
   function startNewProduct() {
     pendingImages.forEach((image) => URL.revokeObjectURL(image.previewUrl))
     setPendingImages([])
-    setImageUploadStatuses({})
     setCreatedProductId("")
-    setCreatedVariantId("")
     setForm(emptyForm())
     setErrors({})
     setImageError("")
     setPageError("")
     setSuccess("")
     setSelectedImage(0)
+    setPrimaryIndex(0)
+    setUploadWarning("")
   }
 
   function validateProduct(isActive) {
@@ -566,7 +530,9 @@ export default function ProductForm({ productId, onDone }) {
     }
     if (!editing) {
       try {
-        validateProductImages(pendingImages.map((image) => image.file))
+        if (form.images.length < 1 || form.images.length > 4) {
+          throw new Error("Choose between 1 and 4 product images.")
+        }
         if (pendingImages.length !== form.images.length) {
           nextErrors.images = "Every product image must be ready to upload."
         }
@@ -590,7 +556,7 @@ export default function ProductForm({ productId, onDone }) {
     const preparedImages = form.images.slice(0, 4)
     const payload = {
       name: form.name.trim(),
-      description: form.description.trim() || null,
+      ...(form.description.trim() ? { description: form.description.trim() } : {}),
       brandId: toPositiveInteger(form.brandId),
       categoryIds: [toPositiveInteger(form.categoryId)],
       variants: form.variants.map((variant) => ({
@@ -606,7 +572,7 @@ export default function ProductForm({ productId, onDone }) {
     }
 
     setBusy(true)
-    let imageUploadsSucceeded = true
+    setUploadWarning("")
     try {
       if (editing) {
         const saved = await replaceProduct(productId, payload)
@@ -616,7 +582,7 @@ export default function ProductForm({ productId, onDone }) {
           if (!pending) continue
           const uploadedUrl = await uploadImage(savedId, pending.file, {
             altText: form.name.trim(),
-            isPrimary: index === 0,
+            isPrimary: index === primaryIndex,
             sortOrder: index,
           })
           setForm((current) => ({
@@ -633,49 +599,34 @@ export default function ProductForm({ productId, onDone }) {
         return
       }
 
-      const primaryPreview = preparedImages[0]
-      const primaryImage = pendingImages.find((pending) => pending.previewUrl === primaryPreview)
-      if (!primaryImage) throw new Error("Choose a primary image before creating the product.")
-      setImageUploadStatuses((current) => ({
-        ...current,
-        [primaryPreview]: { status: "Uploading..." },
-      }))
-      let created
-      try {
-        created = await createProduct(payload, primaryImage.file)
-      } catch (error) {
-        setImageUploadStatuses((current) => ({
-          ...current,
-          [primaryPreview]: { status: "Failed - Retry", error: error.message || "Primary image upload failed." },
-        }))
-        throw error
+      const selectedFiles = preparedImages.map((previewUrl) =>
+        pendingImages.find((pending) => pending.previewUrl === previewUrl)?.file).filter(Boolean)
+      if (selectedFiles.length !== preparedImages.length) {
+        throw new Error("Every product image must be ready to upload.")
       }
-      const savedId = created.productId || created.backendId || created.id
-      const variantId = created.variantId
-        || created.variants?.[0]?.variantId
-        || created.variants?.[0]?.id
-        || created.variants?.[0]?._id
+      const created = await createProductWithImages(apiClient, payload, selectedFiles, primaryIndex)
+      const createdProduct = created?.product ?? created
+      if (!createdProduct || typeof createdProduct !== "object") {
+        throw new Error("The product response did not include a product.")
+      }
+      const savedId = createdProduct.productId || createdProduct.backendId || createdProduct.id || createdProduct._id
+      if (savedId == null || String(savedId).trim() === "") {
+        throw new Error("The product response did not include an id.")
+      }
+      const failedUploads = Array.isArray(created?.failedUploads) ? created.failedUploads : []
       setCreatedProductId(String(savedId))
-      setCreatedVariantId(variantId ?? "")
-      setImageUploadStatuses((current) => ({
-        ...current,
-        [primaryPreview]: { status: "Primary uploaded" },
-      }))
-
-      for (let index = 1; index < preparedImages.length; index += 1) {
-        const pending = pendingImages.find((image) => image.previewUrl === preparedImages[index])
-        if (!pending || !(await uploadExtraImage(pending, index, savedId, variantId))) {
-          imageUploadsSucceeded = false
-        }
+      if (failedUploads.length > 0) {
+        setUploadWarning(`Product created, but ${failedUploads.length} image${failedUploads.length === 1 ? "" : "s"} could not be uploaded. Do not resubmit this product; review it in the catalog and manage its images there.`)
       }
-
       await setProductStatus(savedId, Boolean(isActive && form.isActive))
       setItems(await getProducts())
-      setSuccess(imageUploadsSucceeded
-        ? "Product created and all selected images uploaded."
-        : "Product created. Some extra images failed; retry them below.")
+      if (failedUploads.length === 0) setSuccess("Product created and all selected images uploaded.")
     } catch (error) {
-      setPageError(error.message || "Could not save this product.")
+      const responseData = error.response?.data
+      const serverMessage = (typeof responseData?.message === "string" && responseData.message)
+        || (typeof responseData?.error === "string" && responseData.error)
+        || error.message
+      setPageError(serverMessage || "Could not save this product.")
     } finally {
       setBusy(false)
     }
@@ -828,9 +779,9 @@ export default function ProductForm({ productId, onDone }) {
                     {form.images.map((image, index) => (
                       <div key={`${image.slice(0, 40)}-${index}`} className="group relative aspect-square overflow-hidden rounded-lg border border-slate-200 bg-white">
                         <img src={image} alt={`${form.name || "Product"} photo ${index + 1}`} className="h-full w-full object-contain" />
-                        {index === 0
+                        {index === primaryIndex
                           ? <span className="absolute bottom-2 left-2 rounded-md bg-[#1456F0] px-2 py-1 text-[10px] font-bold text-white">Primary</span>
-                          : <button type="button" disabled={Boolean(createdProductId)} onClick={() => setCover(index)} className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-white/95 px-2 py-1 text-[10px] font-semibold text-slate-700 shadow-sm hover:text-[#1456F0] disabled:opacity-50">Set Primary</button>}
+                          : <button type="button" disabled={Boolean(createdProductId)} onClick={() => setPrimary(index)} className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-white/95 px-2 py-1 text-[10px] font-semibold text-slate-700 shadow-sm hover:text-[#1456F0] disabled:opacity-50">Set Primary</button>}
                         <button type="button" disabled={Boolean(createdProductId)} onClick={() => removeImage(index)} aria-label={`Remove product photo ${index + 1}`} className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full border border-slate-200 bg-white/95 text-slate-600 shadow-sm hover:text-rose-600 disabled:opacity-50">
                           <FiX aria-hidden />
                         </button>
@@ -849,39 +800,19 @@ export default function ProductForm({ productId, onDone }) {
                       </button>
                     )}
                   </div>
-                  {!editing && form.images.length > 0 && (
-                    <ul className="mt-3 space-y-2" aria-label="Image upload status">
-                      {form.images.map((image, index) => {
-                        const uploadStatus = imageUploadStatuses[image] || { status: "Waiting" }
-                        return (
-                          <li key={`${image.slice(0, 40)}-status-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
-                            <span className="font-medium text-slate-700">
-                              {index === 0 ? "Primary (required for /with-image)" : "Extra image (uploaded after create)"}
-                            </span>
-                            <span className={uploadStatus.status === "Failed - Retry" ? "font-semibold text-rose-600" : "text-slate-500"}>
-                              {uploadStatus.status}
-                            </span>
-                            {uploadStatus.error && <span role="alert" className="w-full text-rose-600">{uploadStatus.error}</span>}
-                            {uploadStatus.status === "Failed - Retry" && index > 0 && createdProductId && (
-                              <button type="button" disabled={busy} onClick={() => retryExtraImage(index)} className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-semibold text-blue-700 disabled:opacity-50">Retry</button>
-                            )}
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  )}
                   <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy || Boolean(createdProductId)} className="sr-only" aria-label="Add product images" onChange={(event) => { handleImageFiles(event.target.files); event.target.value = "" }} />
-                  <p className="mt-2 text-xs text-slate-500">First image is Primary (required for /with-image); remaining images upload after create · JPG, PNG, or WEBP · Up to 4 images · Max 3 MB and 1600 × 1600 each</p>
+                  <p className="mt-2 text-xs text-slate-500">{editing ? "Select up to 4 images · JPG, PNG, or WEBP · Max 3 MB and 1600 × 1600 each" : "Select 1–4 images · JPG, PNG, or WEBP · Max 10 MiB each · Choose which image is Primary"}</p>
                   {imageError && <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{imageError}</p>}
                   {errors.images && <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{errors.images}</p>}
                 </section>
 
                 {createdProductId && (
                   <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800">
-                    <span>Product created (ID: {createdProductId}). Extra-image failures can be retried above.</span>
+                    <span>Product created (ID: {createdProductId}).</span>
                     <button type="button" onClick={startNewProduct} className="rounded-md border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold">Create another product</button>
                   </div>
                 )}
+                {uploadWarning && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-800">{uploadWarning}</p>}
 
                 <div>
                   <label htmlFor="admin-name" className="text-sm font-semibold">Product Name <span className="text-rose-600">*</span></label>
@@ -1025,13 +956,13 @@ export default function ProductForm({ productId, onDone }) {
                   </button>
                 </div>
                 <button type="button" disabled={!publishReady || !form.isActive || priceError || busy || uploading || Boolean(createdProductId)} onClick={() => submitProduct(true)} className="mt-4 min-h-11 w-full rounded-lg bg-[#1456F0] px-4 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
-                  {createdProductId ? "Product Created" : busy ? "Saving…" : "Activate Product"}
+                  {createdProductId ? "Product Created" : busy ? (editing ? "Saving…" : "Uploading…") : "Activate Product"}
                 </button>
                 <p className="mt-2 text-center text-xs text-slate-500">
                   {!publishReady ? "Fill all required (*) fields to activate" : !form.isActive ? "Turn on Active on Storefront to activate" : priceError ? "Enter a valid price to activate" : "Ready to activate"}
                 </p>
                 <button type="button" disabled={busy || uploading || Boolean(createdProductId)} onClick={() => submitProduct(false)} className="mt-3 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60">
-                  {createdProductId ? "Product Created" : busy ? "Saving…" : "Save as Inactive"}
+                  {createdProductId ? "Product Created" : busy ? (editing ? "Saving…" : "Uploading…") : "Save as Inactive"}
                 </button>
               </section>
             </aside>
