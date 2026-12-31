@@ -79,7 +79,7 @@ export default function AdminApp() {
             />
             <Route
               path="products"
-              element={<Products onAdd={() => navigate("/admin")} onEdit={(id) => navigate(`/admin/products/${encodeURIComponent(id)}/edit`)} />}
+              element={<Products onAdd={() => navigate("/admin")} />}
             />
             <Route path="products/new" element={<ProductForm />} />
             <Route path="products/:productId/edit" element={<EditProductForm />} />

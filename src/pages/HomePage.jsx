@@ -1,14 +1,65 @@
-import { useEffect, useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 import ProductCard from "../components/products/ProductCard.jsx"
 import Hero from "../components/Hero.jsx"
 import { Link } from "../components/common/StorefrontLink.jsx"
 import { useCatalogStore } from "../store/useCatalogStore.js"
 import { createUniqueKeys } from "../utils/uniqueKeys.js"
 
+function isAvailableProduct(product) {
+  const activeFlags = [product.isActive, product.is_active, product.active, product.available, product.isAvailable]
+  if (activeFlags.some((flag) => flag === false || String(flag).trim().toLowerCase() === "false")) return false
+  return !["inactive", "draft", "archived", "deleted", "unavailable"].includes(
+    String(product.status || "").trim().toLowerCase(),
+  )
+}
+
+function isFeaturedProduct(product) {
+  return product.featured === true
+    || product.isFeatured === true
+    || String(product.featured || "").trim().toLowerCase() === "true"
+    || (Array.isArray(product.tags) && product.tags.includes("shortlist"))
+}
+
+function createdAtTimestamp(product) {
+  const value = product.createdAt ?? product.created_at
+  if (value == null || value === "") return null
+  const timestamp = new Date(value).getTime()
+  return Number.isFinite(timestamp) ? timestamp : null
+}
+
+function sortNewestFirst(products) {
+  return [...products].sort((left, right) => {
+    const leftCreatedAt = createdAtTimestamp(left)
+    const rightCreatedAt = createdAtTimestamp(right)
+    if (leftCreatedAt != null && rightCreatedAt != null && leftCreatedAt !== rightCreatedAt) {
+      return rightCreatedAt - leftCreatedAt
+    }
+    if (leftCreatedAt != null && rightCreatedAt == null) return -1
+    if (leftCreatedAt == null && rightCreatedAt != null) return 1
+
+    const leftId = String(left.productId ?? left.id ?? left._id ?? left.slug ?? "")
+    const rightId = String(right.productId ?? right.id ?? right._id ?? right.slug ?? "")
+    return rightId.localeCompare(leftId, undefined, { numeric: true, sensitivity: "base" })
+      || rightId.localeCompare(leftId)
+  })
+}
+
 export default function HomePage() {
-  const { products, categories, loadProducts } = useCatalogStore()
-  useEffect(() => { loadProducts() }, [loadProducts])
-  const shortlist = useMemo(() => products.filter((product) => product.tags?.includes("shortlist")), [products])
+  const { products, categories, loading, error, loadProducts } = useCatalogStore()
+  const [hasLoaded, setHasLoaded] = useState(false)
+  useEffect(() => {
+    let active = true
+    loadProducts().finally(() => {
+      if (active) setHasLoaded(true)
+    })
+    return () => { active = false }
+  }, [loadProducts])
+  const shortlist = useMemo(() => {
+    const availableProducts = products.filter(isAvailableProduct)
+    const featuredProducts = availableProducts.filter(isFeaturedProduct)
+    const candidates = featuredProducts.length >= 4 ? featuredProducts : availableProducts
+    return sortNewestFirst(candidates).slice(0, 4)
+  }, [products])
   const categoryCount = (slug) => products.filter((product) => (
     (typeof product.category === "object" ? product.category?.slug : product.category) === slug
   )).length
@@ -21,11 +72,6 @@ export default function HomePage() {
   const productKeys = createUniqueKeys(shortlist, (product) => (
     product.productId ?? product.id ?? product._id ?? product.slug
   ), "home-product")
-  console.log("[HomePage Featured]", shortlist.map((product) => ({
-    ...product,
-    categoryTitle: categoryTitle(product),
-  })))
-
   return <main>
     <Hero />
 
@@ -40,7 +86,13 @@ export default function HomePage() {
 
     <section id="shortlist" className="bg-white"><div className="mx-auto max-w-[1280px] px-3 py-16 sm:px-6 lg:px-8">
       <div className="flex items-end justify-between gap-4"><div><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2563EB]">THE SKYLARKSPLACE SHORTLIST</p><h2 className="mt-2 text-[36px] font-semibold leading-tight tracking-[-0.02em] sm:text-[42px]">Worth a closer look.</h2></div><Link to="/shop" className="hidden shrink-0 text-sm font-medium text-[#2563EB] sm:block">Shop all gadgets →</Link></div>
-      {shortlist.length ? <div className="mt-8 grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4 lg:gap-5">{shortlist.map((product, index) => <ProductCard key={productKeys[index]} product={{ ...product, categoryTitle: categoryTitle(product) }} />)}</div> : <p className="mt-8 rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">No products available yet.</p>}
+      {loading || !hasLoaded
+        ? <p role="status" className="mt-8 rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">Loading products…</p>
+        : error
+          ? <p role="alert" className="mt-8 rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">Products could not be loaded right now.</p>
+          : shortlist.length
+            ? <div className="mt-8 grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 lg:gap-5">{shortlist.map((product, index) => <ProductCard key={productKeys[index]} product={{ ...product, categoryTitle: categoryTitle(product) }} />)}</div>
+            : <p className="mt-8 rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">No products available yet.</p>}
     </div></section>
 
     <section className="relative overflow-hidden bg-[#0B1526] text-white"><span aria-hidden="true" className="pointer-events-none absolute right-[8%] top-1/2 -translate-y-1/2 select-none text-[390px] font-black leading-none text-[#1B2A42] opacity-70">N</span><div className="relative z-10 mx-auto flex min-h-[270px] max-w-[1280px] items-center px-6 py-16 sm:px-10 lg:px-10"><div className="max-w-[620px]"><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F5C518]">A LITTLE LESS SCROLLING. A LOT MORE GOOD STUFF.</p><h2 className="mt-4 text-[42px] font-semibold leading-tight tracking-[-0.02em] sm:text-[56px]">Tech should feel<br />like <span className="text-[#F5C518]">your</span> kind of thing.</h2><p className="mt-5 max-w-[520px] text-sm font-normal leading-relaxed text-slate-300">We pick the pieces that make everyday life a bit brighter, a bit easier, and a lot more yours.</p><Link to="/shop" className="mt-5 inline-flex text-sm font-medium text-[#F5C518]">Find your thing →</Link></div></div></section>

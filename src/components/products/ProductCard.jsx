@@ -9,6 +9,12 @@ export default function ProductCard({ product, variant = "light" }) {
   const { addItem } = useCart()
   const dark = variant === "dark"
   const categoryTitle = product.categoryTitle || getCategory(product.category)?.title || "Category pending"
+  const productName = product.name || "Product name unavailable"
+  const brandName = typeof product.brand === "object"
+    ? product.brand?.name || product.brand?.title || ""
+    : product.brand || ""
+  const metadata = [brandName, categoryTitle, product.condition].filter(Boolean).join(" · ")
+  const price = product.price ?? product.variants?.[0]?.price
   const productId = product.productId ?? product.id ?? product._id
   const productUrl = productId == null || String(productId).trim() === ""
     ? null
@@ -33,14 +39,14 @@ export default function ProductCard({ product, variant = "light" }) {
       )}
       <div className="flex min-h-0 flex-1 flex-col justify-between p-2.5 sm:p-3.5 lg:p-4">
         <div className="min-w-0">
-          <p className={`truncate text-[10px] uppercase tracking-wide ${dark ? "text-slate-400" : "text-slate-500"}`}>{product.brand} · {categoryTitle}</p>
+          <p className={`truncate text-[10px] uppercase tracking-wide ${dark ? "text-slate-400" : "text-slate-500"}`}>{metadata}</p>
           {productUrl
-            ? <Link to={productUrl} className={`mt-1 line-clamp-2 text-xs font-semibold leading-snug sm:text-sm ${dark ? "text-white" : "text-[#0B1526]"}`}>{product.name}</Link>
-            : <span className={`mt-1 line-clamp-2 text-xs font-semibold leading-snug sm:text-sm ${dark ? "text-white" : "text-[#0B1526]"}`}>{product.name}</span>}
+            ? <Link to={productUrl} className={`mt-1 line-clamp-2 text-xs font-semibold leading-snug sm:text-sm ${dark ? "text-white" : "text-[#0B1526]"}`}>{productName}</Link>
+            : <span className={`mt-1 line-clamp-2 text-xs font-semibold leading-snug sm:text-sm ${dark ? "text-white" : "text-[#0B1526]"}`}>{productName}</span>}
         </div>
         <div className="flex min-w-0 items-center justify-between gap-1">
-          <span className={`min-w-0 font-semibold ${product.price == null ? "flex-1 text-[10px] leading-tight sm:text-xs" : "whitespace-nowrap text-xs tabular-nums sm:text-sm"} ${dark ? "text-white" : "text-[#0B1526]"}`}>{formatNaira(product.price)}</span>
-          <button type="button" onClick={() => addItem(product)} aria-label={`Add ${product.name} to bag`} className={`grid h-7 w-7 shrink-0 place-items-center rounded-none border text-lg leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] sm:h-8 sm:w-8 ${dark ? "border-white/20 text-white hover:border-white/50 hover:bg-white hover:text-[#0B1526]" : "border-slate-200 text-[#0B1526] hover:border-slate-400 hover:bg-slate-50"}`}>+</button>
+          <span className={`min-w-0 font-semibold ${price == null ? "flex-1 text-[10px] leading-tight sm:text-xs" : "whitespace-nowrap text-xs tabular-nums sm:text-sm"} ${dark ? "text-white" : "text-[#0B1526]"}`}>{formatNaira(price)}</span>
+          <button type="button" onClick={() => addItem(product)} aria-label={`Add ${productName} to bag`} className={`grid h-7 w-7 shrink-0 place-items-center rounded-none border text-lg leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] sm:h-8 sm:w-8 ${dark ? "border-white/20 text-white hover:border-white/50 hover:bg-white hover:text-[#0B1526]" : "border-slate-200 text-[#0B1526] hover:border-slate-400 hover:bg-slate-50"}`}>+</button>
         </div>
       </div>
     </article>
