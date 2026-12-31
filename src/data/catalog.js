@@ -3,7 +3,6 @@ import { normalizeCategory } from "../utils/storefront/categories.js"
 export { normalizeCategory } from "../utils/storefront/categories.js"
 
 export const WHATSAPP_NUMBER = "2349030084125"
-export const FREE_DELIVERY_THRESHOLD = 250000
 export const STORE_LOCATION = "Lagos, Nigeria"
 export const CATEGORIES = []
 export const categories = CATEGORIES

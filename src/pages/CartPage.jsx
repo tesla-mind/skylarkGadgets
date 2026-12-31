@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { FiTrash2 } from "react-icons/fi"
-import { FREE_DELIVERY_THRESHOLD, formatNaira, getCategory } from "../data/catalog.js"
+import { formatNaira, getCategory } from "../data/catalog.js"
 import { useCart } from "../hooks/useCart.js"
 import { ProductArtwork } from "../components/products/ProductArtwork.jsx"
 import { Link } from "../components/common/StorefrontLink.jsx"
@@ -17,7 +17,6 @@ const customerFields = [
 export default function CartPage() {
   const { items, subtotal, hasUnpricedItems, updateQty, removeItem, clearCart } = useCart()
   const [customer, setCustomer] = useState({ name: "", phone: "", address: "", note: "" })
-  const remaining = Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal)
   const subtotalLabel = hasUnpricedItems
     ? subtotal > 0 ? `${formatNaira(subtotal)} (priced items only)` : "To be confirmed"
     : formatNaira(subtotal)
@@ -59,7 +58,6 @@ export default function CartPage() {
         <aside className="rounded-none border border-slate-200 bg-white p-4 sm:p-6 lg:sticky lg:top-24">
           <h2 className="text-xl font-semibold tracking-[-0.02em]">Order summary</h2>
           <div className="mt-5 flex justify-between border-b border-slate-100 pb-4 text-sm"><span className="text-slate-500">Items subtotal</span><span className="text-right font-semibold">{subtotalLabel}</span></div>
-          <p className={`mt-4 text-sm font-medium ${hasUnpricedItems || remaining ? "text-slate-600" : "text-emerald-700"}`}>{hasUnpricedItems ? "Delivery total confirmed on WhatsApp." : remaining ? `${formatNaira(remaining)} away from free delivery.` : "Free delivery unlocked!"}</p>
           <div className="mt-5 space-y-3">{customerFields.map(([name, label, type]) => <label key={name} className="block text-xs font-medium text-slate-600">{label}<input type={type} value={customer[name]} onChange={(event) => setCustomer((current) => ({ ...current, [name]: event.target.value }))} autoComplete={name === "name" ? "name" : name === "phone" ? "tel" : "off"} className="mt-1.5 h-10 w-full rounded-none border border-slate-200 px-3 text-sm text-[#0B1526] outline-none focus:ring-2 focus:ring-[#2563EB]" /></label>)}</div>
           <a href={orderUrl} target="_blank" rel="noopener noreferrer" className="mt-5 flex min-h-12 items-center justify-center rounded-none bg-[#25D366] px-4 text-center text-sm font-medium text-[#062913] hover:bg-[#20c35e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2">Send Order via WhatsApp</a>
           <p className="mt-3 text-center text-xs leading-relaxed text-slate-500">Orders are finalized directly with our team on WhatsApp—no card details needed here.</p>

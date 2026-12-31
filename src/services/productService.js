@@ -18,11 +18,26 @@ function normalizeProduct(product) {
     .sort((left, right) => Number(right.isPrimary) - Number(left.isPrimary)
       || Number(left.sortOrder) - Number(right.sortOrder))
   const primaryImage = imageGallery.find((image) => image.isPrimary) || imageGallery[0]
+  const standalonePrimaryImage = product.primaryImage
+  const standalonePrimaryUrl = typeof standalonePrimaryImage === "string"
+    ? standalonePrimaryImage
+    : standalonePrimaryImage?.url || standalonePrimaryImage?.imageUrl
+      || standalonePrimaryImage?.secureUrl || standalonePrimaryImage?.secure_url || ""
+  const fallbackImage = typeof product.imageUrl === "string" ? product.imageUrl
+    : typeof product.image === "string" ? product.image
+      : product.image?.url || product.image?.imageUrl || ""
   const categories = Array.isArray(product.categories) ? product.categories : []
   const category = product.category && typeof product.category === "object"
     ? product.category
     : categories[0]
   const variants = Array.isArray(product.variants) ? product.variants : []
+  const firstVariant = variants.find((variant) => variant?.price != null) || variants[0]
+  const variantAttributes = firstVariant?.attributes
+  const conditionAttribute = Array.isArray(variantAttributes)
+    ? variantAttributes.find((attribute) => /condition|grade/i.test(String(attribute?.name || attribute?.key || "")))
+    : variantAttributes && typeof variantAttributes === "object"
+      ? Object.entries(variantAttributes).find(([key]) => /condition|grade/i.test(key))?.[1]
+      : ""
   const categoryTitle = categories
     .map((item) => item?.title || item?.name || item?.slug)
     .filter(Boolean)
@@ -32,9 +47,14 @@ function normalizeProduct(product) {
     id: product.productId ?? product.id ?? product._id,
     category: category?.slug || category?.id || category?._id || category?.name || category?.title || product.category || "",
     categoryTitle: product.categoryTitle || category?.title || category?.name || categoryTitle,
-    price: product.price ?? variants.find((variant) => variant?.price != null)?.price,
+    price: product.price ?? firstVariant?.price,
+    condition: product.condition || product.productCondition || firstVariant?.condition
+      || (typeof conditionAttribute === "object"
+        ? conditionAttribute?.value || conditionAttribute?.customValue || conditionAttribute?.label
+        : conditionAttribute)
+      || "",
     imageGallery,
-    imageUrl: primaryImage?.imageUrl || product.imageUrl || "",
+    imageUrl: primaryImage?.imageUrl || standalonePrimaryUrl || fallbackImage,
   }
 }
 
@@ -54,16 +74,11 @@ function normalizeCategory(category) {
 }
 
 function asList(data, transform) {
-  const items = Array.isArray(data)
-    ? data
-    : data?.items
-      || data?.products
-      || data?.categories
-      || data?.data?.items
-      || data?.data?.products
-      || data?.data?.categories
-      || data?.data
-      || []
+  let items = data
+  for (let depth = 0; depth < 4 && !Array.isArray(items); depth += 1) {
+    if (!items || typeof items !== "object") return []
+    items = items.items ?? items.products ?? items.categories ?? items.data
+  }
   return Array.isArray(items) ? items.map(transform) : []
 }
 

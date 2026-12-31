@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useOutletContext } from "react-router-dom"
 import {
   FiCheck,
-  FiDownload,
   FiBox,
   FiImage,
   FiPlus,
@@ -18,7 +17,6 @@ import {
   getProducts,
   createProduct,
   replaceProduct,
-  saveProduct,
   setProductStatus,
   uploadImage,
   validateProductImages,
@@ -26,7 +24,6 @@ import {
 import { formatNaira } from "../../utils/admin/constants.js"
 import { getCategoryLabel, getProductCondition, getProductPrice } from "../../utils/admin/productDisplay.js"
 import { sortProductsNewestFirst } from "../../utils/admin/productSorting.js"
-import { CSV_HEADERS, createCsvTemplate, parseCsv } from "../../utils/admin/csv.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
 import { createUniqueKeys } from "../../utils/uniqueKeys.js"
 
@@ -125,63 +122,6 @@ function uniqueSlug(name, products, currentId) {
   return candidate
 }
 
-function parseSpecifications(value) {
-  return String(value || "").split(";").map((entry) => {
-    const separator = entry.indexOf(":")
-    if (separator < 0) return null
-    const label = entry.slice(0, separator).trim()
-    const specValue = entry.slice(separator + 1).trim()
-    return label && specValue ? { label, value: specValue } : null
-  }).filter(Boolean)
-}
-
-function csvImages(value) {
-  return String(value || "").split("|").map((image) => image.trim()).filter(Boolean)
-}
-
-function csvProductPreview(row, rowNumber, categories) {
-  const errors = []
-  const name = String(row.name || "").trim()
-  const categoryValue = String(row.category || "").trim().toLowerCase()
-  const category = categories.find((item) => item.slug === categoryValue || item.title.toLowerCase() === categoryValue)
-  const conditionValue = String(row.condition || "").trim()
-  const condition = conditionValue
-  const priceValue = String(row.price || "").trim()
-  const price = priceValue ? Number(priceValue) : null
-  const images = csvImages(row.images)
-  const isActiveValue = String(row.isActive || "").trim().toLowerCase()
-  const isActive = isActiveValue === "true" ? true : isActiveValue === "false" ? false : null
-
-  if (!name) errors.push("Product name is required.")
-  if (!category) errors.push("Choose a valid category.")
-  if (category && !category.backendId) errors.push("The selected category has no backend ID.")
-  if (!condition) errors.push("Choose a condition.")
-  if (priceValue && (!Number.isFinite(price) || price < 0)) errors.push("Price must be a non-negative number.")
-  if (images.length > 4) errors.push("Add no more than 4 images.")
-  if (images.length) errors.push("CSV image URLs cannot be registered. Leave Images blank and add photos in the product editor.")
-  if (isActive && !images.length) errors.push("Import without images as inactive, then add photos before activating.")
-  if (isActive === null) errors.push('isActive must be "true" or "false".')
-
-  return {
-    rowNumber,
-    name,
-    categoryId: category?.backendId || "",
-    category: category?.title || categoryValue || "—",
-    condition: condition || conditionValue || "—",
-    imageCount: images.length,
-    errors,
-    product: {
-      name,
-      category: category?.slug || "",
-      condition: condition || "",
-      price: priceValue ? price : null,
-      specs: parseSpecifications(row.specifications),
-      description: String(row.description || "").trim(),
-      isActive: false,
-    },
-  }
-}
-
 function ProductPhoto({ src, alt = "", className = "" }) {
   return (
     <div className={`grid place-items-center overflow-hidden bg-slate-50 ${className}`}>
@@ -252,7 +192,6 @@ export default function ProductForm({ productId, onDone }) {
   const outletContext = useOutletContext() || {}
   const searchQuery = outletContext.searchQuery || ""
   const fileRef = useRef(null)
-  const csvRef = useRef(null)
   const uploadToastTimerRef = useRef(null)
   const [items, setItems] = useState([])
   const [categories, setCategories] = useState([])
@@ -263,7 +202,6 @@ export default function ProductForm({ productId, onDone }) {
   const pendingImagesRef = useRef(pendingImages)
   pendingImagesRef.current = pendingImages
   const [loading, setLoading] = useState(true)
-  const [mode, setMode] = useState("single")
   const [form, setForm] = useState(emptyForm)
   const [errors, setErrors] = useState({})
   const [pageError, setPageError] = useState("")
@@ -273,9 +211,6 @@ export default function ProductForm({ productId, onDone }) {
   const [success, setSuccess] = useState("")
   const [uploadToastVisible, setUploadToastVisible] = useState(false)
   const [selectedImage, setSelectedImage] = useState(0)
-  const [csvRows, setCsvRows] = useState([])
-  const [csvError, setCsvError] = useState("")
-  const [csvMessage, setCsvMessage] = useState("")
   const [page, setPage] = useState(1)
   const [createdProductId, setCreatedProductId] = useState("")
   const [createdVariantId, setCreatedVariantId] = useState("")
@@ -349,7 +284,6 @@ export default function ProductForm({ productId, onDone }) {
   const visibleItemKeys = createUniqueKeys(visibleItems, (product) => (
     product.backendId || product.productId || product.id || product._id || product.key
   ), "product-form-item")
-  const csvRowKeys = createUniqueKeys(csvRows, (row) => row.rowNumber, "product-form-csv-row")
   const selectedPhoto = form.images[selectedImage] || ""
   const priceError = form.variants.some((variant) =>
     variant.price.trim() === "" || !Number.isFinite(Number(variant.price)) || Number(variant.price) < 0)
@@ -765,68 +699,6 @@ export default function ProductForm({ productId, onDone }) {
     }
   }
 
-  function buildCsvPreview(rows) {
-    return rows.map((row, index) => csvProductPreview(row, index + 2, categories))
-  }
-
-  async function handleCsvFile(file) {
-    setCsvError("")
-    setCsvMessage("")
-    setCsvRows([])
-    if (!file) return
-    if (!file.name.toLowerCase().endsWith(".csv")) {
-      setCsvError("Choose a .csv file.")
-      return
-    }
-    try {
-      setCsvRows(buildCsvPreview(parseCsv(await file.text())))
-    } catch (error) {
-      setCsvError(error.message || "Could not parse this CSV.")
-    }
-  }
-
-  function saveCsvTemplate() {
-    const blob = new Blob([createCsvTemplate()], { type: "text/csv;charset=utf-8" })
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement("a")
-    anchor.href = url
-    anchor.download = "skylarks-products-template.csv"
-    anchor.click()
-    URL.revokeObjectURL(url)
-  }
-
-  async function importValidRows() {
-    const validRows = csvRows.filter((row) => row.errors.length === 0)
-    if (!validRows.length) return
-    setBusy(true)
-    setCsvError("")
-    setCsvMessage("")
-    let imported = 0
-    let latestProducts = [...items]
-    try {
-      for (const row of validRows) {
-        const payload = {
-          ...row.product,
-          slug: uniqueSlug(row.product.name, latestProducts),
-        }
-        const saved = await saveProduct(payload, { categoryId: row.categoryId })
-        latestProducts = [...latestProducts, saved || payload]
-        imported += 1
-      }
-      setItems(await getProducts())
-      setCsvMessage(`Imported ${imported} product${imported === 1 ? "" : "s"}.`)
-    } catch (error) {
-      setCsvError(`Import stopped after ${imported} product${imported === 1 ? "" : "s"}: ${error.message || "request failed"}`)
-      try {
-        setItems(await getProducts())
-      } catch (refreshError) {
-        setCsvError((current) => `${current} Catalog refresh failed: ${refreshError.message || "unknown error"}`)
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
   async function toggleProduct(product) {
     setPageError("")
     if (!product.isActive && !canPublishProduct(product)) {
@@ -860,9 +732,6 @@ export default function ProductForm({ productId, onDone }) {
           <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{editing ? "Edit Product" : "Post Product"}</h1>
           <p className="mt-1 text-sm text-slate-500">Add and manage products in your catalog.</p>
         </div>
-        <button type="button" onClick={saveCsvTemplate} className="hidden min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:inline-flex">
-          <FiDownload aria-hidden /> Download Template
-        </button>
       </header>
 
       {pageError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{pageError}</p>}
@@ -884,19 +753,7 @@ export default function ProductForm({ productId, onDone }) {
         ))}
       </section>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2">
-        <div role="tablist" aria-label="Product entry mode" className="grid w-full grid-cols-2 gap-1 sm:w-auto">
-          <button type="button" role="tab" aria-selected={mode === "single"} onClick={() => setMode("single")} className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${mode === "single" ? "bg-[#1456F0] text-white" : "text-slate-600 hover:bg-slate-50"}`}>Single Product</button>
-      
-        </div>
-        <button type="button" onClick={saveCsvTemplate} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:w-auto">
-          <FiDownload aria-hidden /> Template
-        </button>
-      </div>
-
-      {mode === "single" ? (
-        <>
-          <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(290px,0.9fr)]">
+      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(290px,0.9fr)]">
             <section className={`${CARD} min-w-0`}>
               <div className="mb-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1193,59 +1050,6 @@ export default function ProductForm({ productId, onDone }) {
               </>
             )}
           </section>
-        </>
-      ) : (
-        <section className={`${CARD} space-y-4`}>
-          <div>
-            <h2 className="text-lg font-bold">Bulk Upload CSV</h2>
-            <p className="mt-1 text-sm text-slate-500">Import product details and up to four image paths per row.</p>
-          </div>
-          <div
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => { event.preventDefault(); handleCsvFile(event.dataTransfer.files?.[0]) }}
-            className="flex min-h-36 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-center"
-          >
-            <FiUpload aria-hidden className="text-xl text-slate-500" />
-            <p className="mt-2 text-sm font-semibold">Drop a .csv file or browse</p>
-            <p className="mt-1 text-xs text-slate-500">Use the downloaded template. Leave Images blank and add photos in the product editor after importing.</p>
-            <input ref={csvRef} type="file" accept=".csv,text/csv" className="sr-only" aria-label="Choose CSV file" onChange={(event) => { handleCsvFile(event.target.files?.[0]); event.target.value = "" }} />
-            <button type="button" onClick={() => csvRef.current?.click()} className="mt-3 min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Browse CSV</button>
-          </div>
-          {csvError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{csvError}</p>}
-          {csvMessage && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{csvMessage}</p>}
-          {csvRows.length > 0 && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-slate-600">{csvRows.filter((row) => row.errors.length === 0).length} valid · {csvRows.filter((row) => row.errors.length > 0).length} errors</p>
-                <button type="button" disabled={busy || !csvRows.some((row) => row.errors.length === 0)} onClick={importValidRows} className="min-h-10 rounded-lg bg-[#1456F0] px-4 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50">{busy ? "Importing…" : "Import Valid Rows"}</button>
-              </div>
-              <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full min-w-[680px] border-collapse text-left text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-                    <tr><th className="px-3 py-2.5">Row</th><th className="px-3 py-2.5">Product</th><th className="px-3 py-2.5">Category</th><th className="px-3 py-2.5">Condition</th><th className="px-3 py-2.5">Photos</th><th className="px-3 py-2.5">Validation</th></tr>
-                  </thead>
-                  <tbody>
-                    {csvRows.map((row, index) => (
-                      <tr key={csvRowKeys[index]} className="border-t border-slate-100">
-                        <td className="px-3 py-3 tabular-nums text-slate-500">{row.rowNumber}</td>
-                        <td className="px-3 py-3 font-medium">{row.name}</td>
-                        <td className="px-3 py-3">{row.category}</td>
-                        <td className="px-3 py-3">{row.condition}</td>
-                        <td className="px-3 py-3">{row.imageCount} / 4</td>
-                        <td className={`max-w-[280px] px-3 py-3 text-xs ${row.errors.length ? "text-rose-600" : "text-emerald-700"}`}>{row.errors.join(" ") || "Ready to import"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <details className="text-xs text-slate-500">
-                <summary className="cursor-pointer font-semibold">CSV headers</summary>
-                <p className="mt-2 break-words leading-relaxed">{CSV_HEADERS.join(",")}</p>
-              </details>
-            </>
-          )}
-        </section>
-      )}
     </div>
   )
 }

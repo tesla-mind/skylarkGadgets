@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react"
 import { useParams } from "react-router-dom"
-import { FiCheck, FiChevronRight, FiTruck } from "react-icons/fi"
+import { FiCheck, FiChevronRight } from "react-icons/fi"
 import { FaWhatsapp } from "react-icons/fa"
-import { FREE_DELIVERY_THRESHOLD, formatNaira } from "../data/catalog.js"
+import { formatNaira } from "../data/catalog.js"
 import { useCart } from "../hooks/useCart.js"
 import { ProductArtwork } from "../components/products/ProductArtwork.jsx"
 import ProductCard from "../components/products/ProductCard.jsx"
@@ -147,7 +147,6 @@ export default function ProductDetailPage() {
           </li>
         })}</ul></section>}
         {product.specs?.length > 0 && <><h2 className="mt-8 text-sm font-semibold">Good to know</h2><ul className="mt-3 space-y-2">{product.specs.map((spec, index) => { const label = typeof spec === "string" ? spec : [spec.label || spec.key, spec.value || spec.text].filter(Boolean).join(": "); return <li key={`${label}-${index}`} className="flex items-center gap-2 text-sm leading-relaxed text-slate-600"><FiCheck aria-hidden className="text-[#2563EB]" />{label}</li> })}</ul></>}
-        <p className="mt-5 flex items-center gap-2 text-xs text-slate-500"><FiTruck aria-hidden />Free delivery on orders over {formatNaira(FREE_DELIVERY_THRESHOLD)}</p>
         <div className="mt-7 flex flex-wrap items-center gap-3"><div className="flex h-12 items-center rounded-lg border border-slate-200"><button type="button" aria-label="Decrease quantity" onClick={() => setQuantity((value) => Math.max(1, value - 1))} className="h-full w-11 text-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">−</button><span className="w-8 text-center text-sm tabular-nums">{quantity}</span><button type="button" aria-label="Increase quantity" onClick={() => setQuantity((value) => value + 1)} className="h-full w-11 text-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">+</button></div><button type="button" onClick={addProduct} className="h-12 flex-1 rounded-lg bg-[#2563EB] px-5 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2">Add to bag</button></div>
         <a href={orderUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-[#25D366] px-5 text-sm font-medium text-[#062913] hover:bg-[#20c35e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2"><FaWhatsapp aria-hidden />Order via WhatsApp</a>
         <div className="mt-7 grid grid-cols-3 gap-3 border-t border-slate-100 pt-5 text-center text-[11px] text-slate-500"><span>Genuine products</span><span>Delivery nationwide</span><span>Here when you need us</span></div>
