@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { useParams } from "react-router-dom"
-import { normalizeCategory } from "../utils/storefront/categories.js"
+import { normalizeCategory, productBelongsToCategory } from "../utils/storefront/categories.js"
 import ProductCard from "../components/products/ProductCard.jsx"
 import { Link } from "../components/common/StorefrontLink.jsx"
 import { useCatalogStore } from "../store/useCatalogStore.js"
@@ -15,7 +15,10 @@ export default function ShopPage() {
   const [sort, setSort] = useState("featured")
   const visibleProducts = useMemo(() => {
     const filtered = normalizedCategory
-      ? products.filter((product) => normalizeCategory(typeof product.category === "object" ? product.category?.slug : product.category) === normalizedCategory)
+      ? products.filter((product) => productBelongsToCategory(
+        product,
+        category || { slug: normalizedCategory },
+      ))
       : products
     const sorted = [...filtered]
     if (sort === "low" || sort === "high") {
@@ -28,10 +31,14 @@ export default function ShopPage() {
     }
     if (sort === "name") sorted.sort((a, b) => a.name.localeCompare(b.name))
     return sorted
-  }, [normalizedCategory, products, sort])
-  const productCount = (slug) => products.filter((product) => (
-    normalizeCategory(typeof product.category === "object" ? product.category?.slug : product.category) === normalizeCategory(slug)
-  )).length
+  }, [category, normalizedCategory, products, sort])
+  const productCount = (slug) => {
+    const categoryRecord = categories.find((item) => normalizeCategory(item.slug) === normalizeCategory(slug))
+    return products.filter((product) => productBelongsToCategory(
+      product,
+      categoryRecord || { slug },
+    )).length
+  }
   const categorySlugOf = (product) => typeof product.category === "object" ? product.category?.slug : product.category
   const displayProducts = visibleProducts.map((product) => ({
     ...product,

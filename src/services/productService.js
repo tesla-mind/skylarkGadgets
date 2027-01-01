@@ -1,4 +1,5 @@
 import { apiClient } from "./apiClient.js"
+import { normalizeCategory as normalizeCategorySlug } from "../utils/storefront/categories.js"
 
 function normalizeProduct(product) {
   const images = Array.isArray(product.images) ? product.images : []
@@ -27,9 +28,18 @@ function normalizeProduct(product) {
     : typeof product.image === "string" ? product.image
       : product.image?.url || product.image?.imageUrl || ""
   const categories = Array.isArray(product.categories) ? product.categories : []
-  const category = product.category && typeof product.category === "object"
-    ? product.category
-    : categories[0]
+  const categoryReferences = [
+    ...(product.category && typeof product.category === "object" ? [product.category] : []),
+    ...categories,
+  ]
+  const category = categoryReferences.find((item) => (
+    item?.slug || item?.name || item?.title || item?.label
+  )) || categoryReferences[0]
+  const categoryId = category?.categoryId ?? category?.id ?? category?._id
+  const categoryName = category?.name || category?.title || category?.label
+  const categorySlug = category?.slug
+    || (categoryName ? normalizeCategorySlug(categoryName) : "")
+    || (categoryId == null ? "" : String(categoryId))
   const variants = Array.isArray(product.variants) ? product.variants : []
   const firstVariant = variants.find((variant) => variant?.price != null) || variants[0]
   const variantAttributes = firstVariant?.attributes
@@ -45,7 +55,9 @@ function normalizeProduct(product) {
   return {
     ...product,
     id: product.productId ?? product.id ?? product._id,
-    category: category?.slug || category?.id || category?._id || category?.name || category?.title || product.category || "",
+    category: categorySlug
+      || (typeof product.category === "string" ? normalizeCategorySlug(product.category) : ""),
+    categoryId: product.categoryId ?? categoryId,
     categoryTitle: product.categoryTitle || category?.title || category?.name || categoryTitle,
     price: product.price ?? firstVariant?.price,
     condition: product.condition || product.productCondition || firstVariant?.condition
@@ -63,13 +75,15 @@ function unwrapProductResponse(data) {
   return product && typeof product === "object" && !Array.isArray(product) ? product : null
 }
 
-function normalizeCategory(category) {
+function normalizeCategoryRecord(category) {
   const categoryId = category?.categoryId ?? category?.id ?? category?._id
   const slug = typeof category?.slug === "string" ? category.slug.trim() : ""
+  const name = category?.name || category?.title || category?.label || ""
   return {
     ...category,
-    slug: slug || (categoryId == null ? "" : String(categoryId)),
-    title: category?.title || category?.name || category?.label || "",
+    slug: slug || (name ? normalizeCategorySlug(name) : "")
+      || (categoryId == null ? "" : String(categoryId)),
+    title: category?.title || name,
   }
 }
 
@@ -108,6 +122,6 @@ export const productService = {
   async getCategories() {
     const { data } = await apiClient.get("/categories")
     console.log("[CATEGORIES]", data)
-    return asList(data, normalizeCategory)
+    return asList(data, normalizeCategoryRecord)
   },
 }

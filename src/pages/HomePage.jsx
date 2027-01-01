@@ -3,7 +3,30 @@ import ProductCard from "../components/products/ProductCard.jsx"
 import Hero from "../components/Hero.jsx"
 import { Link } from "../components/common/StorefrontLink.jsx"
 import { useCatalogStore } from "../store/useCatalogStore.js"
+import { normalizeCategory, productBelongsToCategory } from "../utils/storefront/categories.js"
 import { createUniqueKeys } from "../utils/uniqueKeys.js"
+
+const CATEGORY_IMAGES = {
+  laptops: "/skylarkImages/assets/laptops/hp/HP EliteBook 645 G9 (12th Gen AMD Ryzen PRO Beasts) 1.jpeg",
+  earbuds: "/skylarkImages/assets/Audio/earPods/AirPods Pro (2nd Gen).jpeg",
+  phones: "/skylarkImages/assets/Phones/google/Google Pixel 9 128GB.jpeg",
+  games: "/skylarkImages/assets/games/PlayStation 5 Slim Disc Edition.jpeg",
+  audio: "/skylarkImages/assets/Audio/Speaker/Charge 5 Speaker.jpeg",
+  watches: "/skylarkImages/assets/Watches/Apple Watch Series 9 45mm.jpeg",
+}
+
+function categoryImage(category) {
+  const key = normalizeCategory(category.name || category.title || category.slug)
+  if (CATEGORY_IMAGES[key]) return CATEGORY_IMAGES[key]
+  if (/earbud|earphone|airpod/.test(key)) return CATEGORY_IMAGES.earbuds
+  if (/headphone|headset/.test(key)) return "/skylarkImages/assets/Audio/headSet/WH-1000XM5 Headphones.jpeg"
+  if (/phone|mobile/.test(key)) return CATEGORY_IMAGES.phones
+  if (/laptop|computer|notebook/.test(key)) return CATEGORY_IMAGES.laptops
+  if (/game|console|playstation/.test(key)) return CATEGORY_IMAGES.games
+  if (/watch|wearable/.test(key)) return CATEGORY_IMAGES.watches
+  if (/audio|speaker/.test(key)) return CATEGORY_IMAGES.audio
+  return null
+}
 
 function isAvailableProduct(product) {
   const activeFlags = [product.isActive, product.is_active, product.active, product.available, product.isAvailable]
@@ -11,6 +34,17 @@ function isAvailableProduct(product) {
   return !["inactive", "draft", "archived", "deleted", "unavailable"].includes(
     String(product.status || "").trim().toLowerCase(),
   )
+}
+
+function categoryProductCount(category, products) {
+  const providedCount = category.productCount
+  if (providedCount != null && String(providedCount).trim() !== "") {
+    const parsedCount = Number(providedCount)
+    if (Number.isSafeInteger(parsedCount) && parsedCount >= 0) return parsedCount
+  }
+  return products.filter((product) => (
+    isAvailableProduct(product) && productBelongsToCategory(product, category)
+  )).length
 }
 
 function createdAtTimestamp(product) {
@@ -51,9 +85,7 @@ export default function HomePage() {
     const availableProducts = products.filter(isAvailableProduct)
     return sortNewestFirst(availableProducts).slice(0, 4)
   }, [products])
-  const categoryCount = (slug) => products.filter((product) => (
-    (typeof product.category === "object" ? product.category?.slug : product.category) === slug
-  )).length
+  const [failedCategoryImages, setFailedCategoryImages] = useState(() => new Set())
   const categoryTitle = (product) => categories.find((category) => (
     category.slug === (typeof product.category === "object" ? product.category?.slug : product.category)
   ))?.title || product.categoryTitle
@@ -71,7 +103,47 @@ export default function HomePage() {
     <section className="bg-[#F8FAFC]">
       <div className="mx-auto max-w-[1280px] px-3 py-16 sm:px-6 lg:px-8">
         <div className="flex items-end justify-between gap-4"><div><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2563EB]">YOUR WORLD, UPGRADED</p><h2 className="mt-2 text-[34px] font-semibold leading-tight tracking-[-0.02em] sm:text-[42px]">Inside the store. Start anywhere.</h2><p className="mt-2 text-sm font-normal leading-relaxed text-slate-500">Explore the things you use, play, and create.</p></div><Link to="/shop" className="hidden shrink-0 text-sm font-medium text-[#2563EB] sm:block">See everything →</Link></div>
-        {categories.length ? <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">{categories.map((category, index) => <Link key={categoryKeys[index]} to={`/shop/${category.slug}`} className="group relative min-h-[170px] rounded-none border border-slate-200 bg-white p-4 shadow-none transition-colors hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] sm:p-6">{category.imageUrl && <img src={category.imageUrl} alt={category.title} loading="lazy" className="h-12 w-12 object-cover" />}<span className="absolute right-4 top-4 text-right text-[10px] text-slate-400 sm:right-6 sm:top-5">{String(index + 1).padStart(2, "0")}<span className="mt-1 block">{categoryCount(category.slug)} items</span></span><div className="mt-7"><h3 className="text-base font-semibold leading-snug sm:text-lg">{category.title}</h3><p className="mt-1 text-xs font-normal leading-relaxed text-slate-500">{category.tagline}</p></div><span aria-hidden className="absolute bottom-4 right-4 text-xl text-slate-400 transition group-hover:text-[#2563EB] sm:bottom-6 sm:right-6">↗</span></Link>)}</div> : <p className="mt-8 rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Data not available yet.</p>}
+        {categories.length ? (
+          <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+            {categories.map((category, index) => {
+              const key = categoryKeys[index]
+              const image = categoryImage(category)
+              const count = categoryProductCount(category, products)
+              return (
+                <Link
+                  key={key}
+                  to={`/shop/${category.slug}`}
+                  className="group relative min-h-[170px] rounded-none border border-slate-200 bg-white p-4 shadow-none transition-colors hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] sm:p-6"
+                >
+                  <span className="absolute right-4 top-4 text-right text-[10px] text-slate-400 sm:right-6 sm:top-5">
+                    {String(index + 1).padStart(2, "0")}
+                    <span className="mt-1 block">{count} {count === 1 ? "item" : "items"}</span>
+                  </span>
+                  <div className="mt-7 flex items-center gap-3">
+                    <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-slate-50 sm:h-16 sm:w-16">
+                      {image && !failedCategoryImages.has(key)
+                        ? (
+                          <img
+                            src={image}
+                            alt=""
+                            loading="lazy"
+                            onError={() => setFailedCategoryImages((current) => new Set(current).add(key))}
+                            className="h-full w-full object-contain"
+                          />
+                        )
+                        : <span aria-hidden className="grid h-full w-full place-items-center text-xl font-semibold text-slate-300">{category.title?.slice(0, 1) || "•"}</span>}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-base font-semibold leading-snug sm:text-lg">{category.title}</span>
+                      <span className="mt-1 block text-xs font-normal leading-relaxed text-slate-500">{category.tagline}</span>
+                    </span>
+                  </div>
+                  <span aria-hidden className="absolute bottom-4 right-4 text-xl text-slate-400 transition group-hover:text-[#2563EB] sm:bottom-6 sm:right-6">↗</span>
+                </Link>
+              )
+            })}
+          </div>
+        ) : <p className="mt-8 rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Data not available yet.</p>}
       </div>
     </section>
 
