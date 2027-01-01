@@ -6,7 +6,7 @@ import { formatNaira } from "../../utils/admin/constants.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
 import { createUniqueKeys } from "../../utils/uniqueKeys.js"
 
-export default function Overview({ onAdd, onEdit, onGoProducts }) {
+export default function Overview({ onAdd, onGoProducts }) {
   const context = useOutletContext() || {}
   const searchQuery = context.searchQuery || ""
   const [products, setProducts] = useState([])
@@ -124,7 +124,6 @@ export default function Overview({ onAdd, onEdit, onGoProducts }) {
                           <p className="truncate text-xs text-slate-500">{categories.find((item) => item.slug === product.category)?.title || product.category || "—"} · {formatNaira(product.price)}</p>
                         </div>
                         <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${product.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{product.isActive ? "Active" : "Inactive"}</span>
-                        <button type="button" disabled={!product.backendId} onClick={() => onEdit(product.backendId)} className="shrink-0 text-xs font-semibold text-blue-700 disabled:cursor-not-allowed disabled:opacity-40">Edit</button>
                       </li>
                     )
                   })}

@@ -127,7 +127,9 @@ async function request(path, config = {}) {
       clearSession(true)
     }
     const message = messageFromErrorValue(error.response?.data) || error.message || "Request failed."
-    throw new Error(message, { cause: error })
+    const requestError = new Error(message, { cause: error })
+    requestError.status = error.response?.status
+    throw requestError
   }
 }
 
@@ -385,28 +387,6 @@ export async function getProduct(id) {
   return product ? normalizeProduct(product) : null
 }
 
-export async function saveProduct(product, { categoryId } = {}) {
-  const fields = Object.fromEntries(Object.entries(product).filter(([key]) =>
-    !["id", "_id", "category", "status", "images", "image"].includes(key)))
-  const payload = {
-    ...fields,
-    isActive: Boolean(product.isActive),
-  }
-  const response = product.id
-    ? await request(`/products/${encodeURIComponent(product.id)}`, { method: "PUT", data: payload })
-    : await request("/products", { method: "POST", data: payload })
-  const saved = response?.product || response?.data?.product || response?.data || response
-  const productId = saved?.id || saved?.productId || saved?._id || product.id
-  if (!productId) throw new Error("The product response did not include an id.")
-  if (categoryId != null && String(categoryId).trim() !== "") {
-    await request(`/products/${encodeURIComponent(productId)}/categories`, {
-      method: "PUT",
-      data: { categoryIds: [categoryId] },
-    })
-  }
-  return normalizeProduct(saved)
-}
-
 function positiveInteger(value, field) {
   const parsed = Number(value)
   if (!Number.isSafeInteger(parsed) || parsed <= 0) {
@@ -434,13 +414,18 @@ function productContractPayload({ name, description, brandId, categoryIds, varia
 
   return {
     name: productName,
-    description: String(description || "").trim() || null,
+    ...(String(description || "").trim() ? { description: String(description).trim() } : {}),
     brandId: positiveInteger(brandId, "Brand"),
     categoryIds: parsedCategoryIds,
     variants: variants.map((variant) => {
       const price = Number(variant.price)
       if (!Number.isFinite(price) || price < 0) {
         throw new Error("Variant prices must be finite non-negative numbers.")
+      }
+      const stockValue = String(variant.stock ?? "").trim()
+      const stock = Number(stockValue)
+      if (!stockValue || !Number.isSafeInteger(stock) || stock < 0) {
+        throw new Error("Variant stock must be a finite non-negative integer.")
       }
       const attributes = Array.isArray(variant.attributes) ? variant.attributes : []
       const attributeIds = attributes.map((attribute) => positiveInteger(attribute.attributeId, "Attribute ID"))
@@ -450,6 +435,7 @@ function productContractPayload({ name, description, brandId, categoryIds, varia
       return {
         sku: String(variant.sku || "").trim(),
         price,
+        stock,
         attributes: attributes.map((attribute, index) => {
           const optionId = attribute.optionId == null || attribute.optionId === "" ? null : attribute.optionId
           const customValue = String(attribute.customValue || "").trim()
@@ -477,10 +463,10 @@ function productContractPayload({ name, description, brandId, categoryIds, varia
 
 export function validateProductImages(images) {
   const files = Array.from(images || [])
-  if (files.length < 1 || files.length > 4) {
-    throw new Error("Choose between 1 and 4 product images.")
+  if (files.length < 1 || files.length > 6) {
+    throw new Error("Choose between 1 and 6 product images.")
   }
-  const maxBytes = 3 * 1024 * 1024
+  const maxBytes = 10 * 1024 * 1024
   for (const file of files) {
     if (!file.size) {
       throw new Error(`${file.name || "Each image"} must not be empty.`)
@@ -489,57 +475,20 @@ export function validateProductImages(images) {
       throw new Error(`${file.name || "Each image"} must be JPEG, PNG, or WEBP.`)
     }
     if (file.size > maxBytes) {
-      throw new Error(`${file.name || "Each image"} must be 3 MB or smaller.`)
+      throw new Error(`${file.name || "Each image"} must be 10 MiB or smaller.`)
     }
   }
   return files
 }
 
-function unwrapSavedProduct(response) {
-  const saved = response?.product
-    || response?.data?.product
-    || response?.data?.data
-    || response?.data
-    || response
-  const productId = saved?.id || saved?.productId || saved?._id
+export async function createProduct(product) {
+  const payload = productContractPayload(product)
+  const response = await request("/products", { method: "POST", data: payload })
+  const productId = response?.data?.productId
   if (productId == null || String(productId).trim() === "") {
-    throw new Error("The product response did not include an id.")
+    throw new Error("The product response did not include data.productId.")
   }
-  const variant = Array.isArray(saved.variants) ? saved.variants[0] : null
-  const variantId = saved.variantId
-    ?? variant?.variantId
-    ?? variant?.id
-    ?? variant?._id
-    ?? response?.variantId
-    ?? response?.data?.variantId
-  return {
-    ...normalizeProduct(saved),
-    id: String(productId),
-    backendId: String(productId),
-    productId: String(productId),
-    ...(variantId == null ? {} : { variantId }),
-  }
-}
-
-export async function createProduct(product, images) {
-  const payload = productContractPayload(product)
-  const files = validateProductImages(Array.isArray(images) ? images : [images])
-  if (files.length !== 1) throw new Error("Choose exactly one primary image for product creation.")
-  const serializedProduct = JSON.stringify(payload)
-  if (new TextEncoder().encode(serializedProduct).byteLength > 64 * 1024) {
-    throw new Error("Product details exceed the 64 KiB upload limit.")
-  }
-  const formData = new FormData()
-  formData.append("product", serializedProduct)
-  formData.append("image", files[0])
-  const response = await request("/products/with-image", { method: "POST", data: formData })
-  return unwrapSavedProduct(response)
-}
-
-export async function replaceProduct(id, product) {
-  const payload = productContractPayload(product)
-  const response = await request(`/products/${encodeURIComponent(id)}`, { method: "PUT", data: payload })
-  return unwrapSavedProduct(response)
+  return { ...response, productId: String(productId) }
 }
 
 export async function setProductStatus(id, isActive) {
@@ -549,125 +498,114 @@ export async function setProductStatus(id, isActive) {
   })
 }
 
-export async function uploadImage(productId, file, {
+export async function authorizeProductImages(productId, items = []) {
+  if (!productId) throw new Error("Create the product before authorizing image uploads.")
+  if (!Array.isArray(items) || items.length < 1 || items.length > 6) {
+    throw new Error("Authorize between 1 and 6 product images.")
+  }
+  const response = await request(
+    `/products/${encodeURIComponent(productId)}/images/upload-authorizations`,
+    {
+      method: "POST",
+      data: { images: items.map((image) => ({ variantId: image.variantId ?? null })) },
+    },
+  )
+  const authorizationData = response?.data ?? response
+  const authorizations = Array.isArray(authorizationData)
+    ? authorizationData
+    : authorizationData?.authorizations
+    || response?.authorizations
+    || authorizationData?.items
+    || response?.items
+  if (!Array.isArray(authorizations) || authorizations.length !== items.length) {
+    throw new Error("The upload authorization response did not include one authorization per image.")
+  }
+  return authorizations
+}
+
+export async function uploadAuthorizedProductImage(authorization, file) {
+  if (!authorization?.uploadUrl) throw new Error("The upload authorization did not include an upload URL.")
+  const apiKey = authorization.apiKey ?? authorization.api_key
+  const publicId = authorization.publicId ?? authorization.public_id
+  if ([apiKey, authorization.timestamp, authorization.signature, publicId]
+    .some((value) => value == null || String(value) === "")) {
+    throw new Error("The upload authorization is missing Cloudinary upload fields.")
+  }
+  const form = new FormData()
+  form.append("api_key", String(apiKey))
+  form.append("timestamp", String(authorization.timestamp))
+  form.append("signature", String(authorization.signature))
+  form.append("public_id", String(publicId))
+  if (authorization.overwrite !== undefined && authorization.overwrite !== null) {
+    form.append("overwrite", String(authorization.overwrite))
+  }
+  const allowedFormats = authorization.allowed_formats ?? authorization.allowedFormats
+  if (allowedFormats !== undefined && allowedFormats !== null) {
+    const formattedAllowedFormats = Array.isArray(allowedFormats)
+      ? allowedFormats.map((format) => String(format).trim()).filter(Boolean).join(",")
+      : String(allowedFormats).split(",").map((format) => format.trim()).filter(Boolean).join(",")
+    form.append("allowed_formats", formattedAllowedFormats)
+  }
+  form.append("file", file)
+  let data
+  try {
+    ({ data } = await axios.post(authorization.uploadUrl, form, {
+      headers: { Authorization: null },
+    }))
+  } catch (error) {
+    const responseBody = error.response?.data
+    const status = error.response?.status
+    let responseDetails = ""
+    if (typeof responseBody === "string") {
+      const bodyText = responseBody.trim()
+      try {
+        const parsedBody = JSON.parse(bodyText)
+        responseDetails = JSON.stringify(parsedBody)
+      } catch {
+        responseDetails = bodyText
+      }
+    } else if (responseBody && typeof responseBody === "object") {
+      responseDetails = JSON.stringify(responseBody)
+    }
+    console.error("Cloudinary direct upload failed.", {
+      status: status ?? null,
+      responseBody: responseBody ?? null,
+    })
+    const uploadError = new Error(
+      `Cloudinary upload failed${status ? ` (HTTP ${status})` : ""}: ${responseDetails || error.message || "Request failed."}`,
+      { cause: error },
+    )
+    uploadError.status = status
+    throw uploadError
+  }
+  const metadata = {
+    authorizationId: authorization.authorizationId ?? authorization.id,
+    publicId: data?.public_id ?? data?.publicId,
+    version: data?.version,
+    signature: data?.signature,
+  }
+  if (!metadata.authorizationId || !metadata.publicId || metadata.version == null || !metadata.signature) {
+    throw new Error("The upload response is missing required image registration details.")
+  }
+  return metadata
+}
+
+export async function registerProductImage(productId, metadata, {
   altText = "",
   isPrimary = false,
   sortOrder = 0,
-  variantId,
 } = {}) {
-  if (!productId) throw new Error("Save the product before uploading its images.")
-  if (file.size > 3 * 1024 * 1024) throw new Error("Images must be 3 MB or smaller.")
-  if (typeof createImageBitmap !== "function") {
-    throw new Error("Image dimension validation is not supported in this browser.")
-  }
-  const bitmap = await createImageBitmap(file)
-  const validDimensions = bitmap.width <= 1600 && bitmap.height <= 1600
-  bitmap.close()
-  if (!validDimensions) throw new Error("Images must be no larger than 1600 × 1600 pixels.")
-
-  const authorizationData = await request(
-    `/products/${encodeURIComponent(productId)}/images/upload-authorizations`,
-    { method: "POST", data: variantId == null ? {} : { variantId } },
-  )
-  const authorization = authorizationData?.authorization
-    || authorizationData?.data?.authorization
-    || authorizationData?.data
-    || authorizationData
-  if (!authorization?.uploadUrl) throw new Error("The upload authorization did not include an upload URL.")
-  let safeUploadUrl
-  try {
-    const parsedUploadUrl = new URL(authorization.uploadUrl)
-    parsedUploadUrl.username = ""
-    parsedUploadUrl.password = ""
-    parsedUploadUrl.search = ""
-    parsedUploadUrl.hash = ""
-    safeUploadUrl = parsedUploadUrl.toString()
-  } catch {
-    safeUploadUrl = "Invalid Cloudinary upload URL"
-  }
-
-  const form = new FormData()
-  const signedParams = authorization.params || authorization.signedParams || authorization.uploadParams
-  const uploadOptions = authorization.uploadOptions || authorization.options || {}
-  const cloudinaryFields = { ...uploadOptions, ...(signedParams || authorization) }
-  const parameterAliases = {
-    api_key: ["apiKey", "api_key"],
-    timestamp: ["timestamp"],
-    signature: ["signature"],
-    public_id: ["publicId", "public_id"],
-    overwrite: ["overwrite"],
-    allowed_formats: ["allowedFormats", "allowed_formats"],
-  }
-  for (const [field, aliases] of Object.entries(parameterAliases)) {
-    const key = aliases.find((alias) => Object.hasOwn(cloudinaryFields, alias))
-    if (!key) continue
-    const value = cloudinaryFields[key]
-    if (value == null || typeof value === "object" && !Array.isArray(value)) continue
-    form.append(field, Array.isArray(value) ? value.join(",") : String(value))
-  }
-  form.append("file", file)
-
-  console.info("Cloudinary upload request diagnostics.", JSON.stringify({
-    authKeys: Object.keys(authorizationData || {}),
-    authorizationKeys: Object.keys(authorization || {}),
-    formDataKeys: Array.from(form.keys()),
-    uploadUrl: safeUploadUrl,
-  }))
-
-  let uploaded
-  try {
-    const response = await axios.post(authorization.uploadUrl, form, {
-      headers: { Authorization: null },
-    })
-    uploaded = response.data
-  } catch (error) {
-    if (error.response) {
-      const status = error?.response?.status
-      const responseData = error?.response?.data
-      const authorizationHeader = error?.config?.headers?.get?.("Authorization")
-        ?? error?.config?.headers?.Authorization
-        ?? error?.config?.headers?.authorization
-      const headersSent = {
-        authorization: authorizationHeader != null && authorizationHeader !== "",
-      }
-      const cloudinaryError = responseData?.error ?? responseData
-      console.error("Cloudinary upload failed.", {
-        status,
-        cloudinaryError: JSON.stringify(redactDiagnosticData(cloudinaryError)),
-        headersSent,
-        uploadUrl: safeUploadUrl,
-      })
-      const message = (typeof cloudinaryError === "string" ? cloudinaryError : cloudinaryError?.message)
-        || responseData?.message
-        || error.message
-      const surfacedError = new Error(message, { cause: error })
-      Object.assign(surfacedError, { status, responseData, headersSent, uploadUrl: safeUploadUrl })
-      throw surfacedError
-    }
-    throw error
-  }
   const registration = {
-    authorizationId: authorization.authorizationId || authorization.id || authorizationData?.authorizationId || authorizationData?.data?.authorizationId,
-    publicId: uploaded?.public_id,
-    version: uploaded?.version,
-    signature: uploaded?.signature,
-    altText,
+    authorizationId: metadata.authorizationId,
+    publicId: metadata.publicId,
+    version: metadata.version,
+    signature: metadata.signature,
+    ...(altText ? { altText } : {}),
     isPrimary,
     sortOrder,
   }
-  if (variantId != null) registration.variantId = variantId
-  if (!registration.authorizationId || !registration.publicId || !registration.version
-    || !/^[a-f\d]{40}$/i.test(String(registration.signature || ""))) {
-    throw new Error("The upload response is missing required image registration details.")
-  }
-  const imageData = await request(`/products/${encodeURIComponent(productId)}/images`, {
+  return request(`/products/${encodeURIComponent(productId)}/images`, {
     method: "POST",
     data: registration,
   })
-  const registeredImage = imageData?.data ?? imageData
-  const imageUrl = typeof registeredImage === "string"
-    ? registeredImage
-    : registeredImage?.url || registeredImage?.secureUrl || registeredImage?.secure_url || registeredImage?.imageUrl
-  if (!imageUrl) throw new Error("The image registration response did not include an image URL.")
-  return imageUrl
 }

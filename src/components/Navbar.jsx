@@ -3,6 +3,7 @@ import { FiMenu, FiSearch, FiShoppingBag, FiX } from "react-icons/fi"
 // import { FaWhatsapp } from "react-icons/fa"
 import { NavLink, useLocation } from "react-router-dom"
 import { Link } from "./common/StorefrontLink.jsx"
+import ThemeToggle from "./common/ThemeToggle.jsx"
 import { useCart } from "../hooks/useCart.js"
 // import { buildWhatsAppInquiryUrl } from "../utils/storefront/whatsapp.js"
 
@@ -71,6 +72,7 @@ export default function Navbar() {
             {/* <a href={buildWhatsAppInquiryUrl("Hello SkyLarksPlace, I'd like to place an order.")} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium transition hover:text-[#25D366]"><FaWhatsapp aria-hidden className="text-[#25D366]" />Order via WhatsApp</a> */}
           </nav>
           <div className="ml-auto flex items-center gap-1">
+            <ThemeToggle />
             <Link to="/search" aria-label="Search products" className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"><FiSearch aria-hidden className="h-5 w-5" /></Link>
             <Link to="/cart" aria-label={`Shopping bag, ${itemCount} items`} className="relative grid h-10 w-10 place-items-center rounded-full transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
               <FiShoppingBag aria-hidden className="h-5 w-5" /><span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#2563EB] px-1 text-[10px] font-bold text-white" data-testid="cart-count">{itemCount}</span>

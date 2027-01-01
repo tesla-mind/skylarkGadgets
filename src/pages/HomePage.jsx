@@ -13,13 +13,6 @@ function isAvailableProduct(product) {
   )
 }
 
-function isFeaturedProduct(product) {
-  return product.featured === true
-    || product.isFeatured === true
-    || String(product.featured || "").trim().toLowerCase() === "true"
-    || (Array.isArray(product.tags) && product.tags.includes("shortlist"))
-}
-
 function createdAtTimestamp(product) {
   const value = product.createdAt ?? product.created_at
   if (value == null || value === "") return null
@@ -56,9 +49,7 @@ export default function HomePage() {
   }, [loadProducts])
   const shortlist = useMemo(() => {
     const availableProducts = products.filter(isAvailableProduct)
-    const featuredProducts = availableProducts.filter(isFeaturedProduct)
-    const candidates = featuredProducts.length >= 4 ? featuredProducts : availableProducts
-    return sortNewestFirst(candidates).slice(0, 4)
+    return sortNewestFirst(availableProducts).slice(0, 4)
   }, [products])
   const categoryCount = (slug) => products.filter((product) => (
     (typeof product.category === "object" ? product.category?.slug : product.category) === slug

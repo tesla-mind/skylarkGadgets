@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react"
 import { THEME_STORAGE_KEY, ThemeContext } from "./themeContext.js"
 
 function isTheme(value) {
@@ -35,7 +35,7 @@ export function ThemeProvider({ children }) {
     setThemeState((currentTheme) => currentTheme === "dark" ? "light" : "dark")
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyTheme(theme)
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme)
@@ -47,7 +47,9 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     function syncTheme(event) {
       if (event.key !== THEME_STORAGE_KEY && event.key !== null) return
-      setThemeState(isTheme(event.newValue) ? event.newValue : "dark")
+      const nextTheme = isTheme(event.newValue) ? event.newValue : "dark"
+      applyTheme(nextTheme)
+      setThemeState(nextTheme)
     }
     window.addEventListener("storage", syncTheme)
     return () => window.removeEventListener("storage", syncTheme)

@@ -97,11 +97,9 @@ export default function AdminLayout({ onLogout }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const currentItem = NAV_ITEMS.find((item) => isItemActive(item, pathname))
-  const currentView = pathname.includes("/edit")
-    ? "Edit Product"
-    : pathname === "/admin/products/new" || pathname === "/admin"
-      ? "Post Product"
-      : currentItem?.label || "Admin"
+  const currentView = pathname === "/admin/products/new" || pathname === "/admin"
+    ? "Post Product"
+    : currentItem?.label || "Admin"
 
   useEffect(() => {
     if (!drawerOpen) return undefined

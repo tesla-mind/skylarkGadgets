@@ -83,18 +83,13 @@ function numericPrice(value) {
 }
 
 export function getProductPrice(product) {
-  for (const value of [product.price, product.minPrice, product.startingPrice]) {
-    const price = numericPrice(value)
-    if (price != null) return formatNaira(price)
-  }
-
   const prices = (Array.isArray(product.variants) ? product.variants : [])
     .map((variant) => numericPrice(variant?.price))
     .filter((price) => price != null)
-  if (!prices.length) return "—"
-  const minimum = Math.min(...prices)
-  const maximum = Math.max(...prices)
-  return minimum === maximum
-    ? formatNaira(minimum)
-    : `${formatNaira(minimum)} – ${formatNaira(maximum)}`
+  if (prices.length) return formatNaira(Math.min(...prices))
+  for (const value of [product.minPrice, product.startingPrice, product.price]) {
+    const price = numericPrice(value)
+    if (price != null) return formatNaira(price)
+  }
+  return "—"
 }

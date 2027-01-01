@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom"
+import { Navigate, Route, Routes, useNavigate } from "react-router-dom"
 import { logout, setSessionInvalidationHandler, validateSession } from "../../utils/admin/api.js"
 import AdminLogin from "./AdminLogin.jsx"
 import AdminLayout from "../../components/admin/AdminLayout.jsx"
@@ -8,12 +8,6 @@ import Products from "./Products.jsx"
 import ProductForm from "./ProductForm.jsx"
 import Orders from "./Orders.jsx"
 import Settings from "./Settings.jsx"
-
-function EditProductForm() {
-  const { productId } = useParams()
-  const navigate = useNavigate()
-  return <ProductForm key={productId} productId={productId} onDone={() => navigate("/admin/products")} />
-}
 
 export default function AdminApp() {
   const [authed, setAuthed] = useState(false)
@@ -75,14 +69,13 @@ export default function AdminApp() {
             <Route index element={<ProductForm />} />
             <Route
               path="overview"
-              element={<Overview onAdd={() => navigate("/admin")} onEdit={(id) => navigate(`/admin/products/${encodeURIComponent(id)}/edit`)} onGoProducts={() => navigate("/admin/products")} />}
+              element={<Overview onAdd={() => navigate("/admin")} onGoProducts={() => navigate("/admin/products")} />}
             />
             <Route
               path="products"
               element={<Products onAdd={() => navigate("/admin")} />}
             />
             <Route path="products/new" element={<ProductForm />} />
-            <Route path="products/:productId/edit" element={<EditProductForm />} />
             <Route path="orders" element={<Orders />} />
             <Route path="settings" element={<Settings />} />
             <Route path="login" element={<Navigate to="/admin" replace />} />

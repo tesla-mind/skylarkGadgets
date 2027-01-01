@@ -4,6 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070d19" />
+    <script>
+      (() => {
+        let theme = "dark";
+        try {
+          const storedTheme = localStorage.getItem("skylark_theme");
+          if (storedTheme === "light" || storedTheme === "dark") theme = storedTheme;
+        } catch {}
+        const root = document.documentElement;
+        root.dataset.theme = theme;
+        root.classList.toggle("dark", theme === "dark");
+        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#080e1a" : "#ffffff");
+      })();
+    </script>
     <title>Skylark’s Place Gadgets</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

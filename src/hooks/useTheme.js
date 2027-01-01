@@ -1,10 +1,8 @@
-import { useEffect } from 'react'
-import { useUiStore } from '../store/useUiStore.js'
+import { useContext } from "react"
+import { ThemeContext } from "../context/themeContext.js"
 
 export function useTheme() {
-  const theme = useUiStore((state) => state.theme)
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme)
-  }, [theme])
-  return theme
+  const context = useContext(ThemeContext)
+  if (!context) throw new Error("useTheme must be used within a ThemeProvider.")
+  return context
 }

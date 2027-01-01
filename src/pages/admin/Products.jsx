@@ -8,6 +8,7 @@ import { productMatchesSearch } from "../../utils/admin/search.js"
 import { createUniqueKeys } from "../../utils/uniqueKeys.js"
 
 const STATUS_FILTERS = ["All", "Active", "Inactive"]
+const MAX_IMAGES = 6
 
 function ProductState({ isActive }) {
   return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{isActive ? "Active" : "Inactive"}</span>
@@ -15,7 +16,7 @@ function ProductState({ isActive }) {
 
 function canPublishProduct(product) {
   const imageCount = product.images?.length || (product.image ? 1 : 0)
-  return Boolean(product.name?.trim() && product.category && product.condition && imageCount >= 1 && imageCount <= 4)
+  return Boolean(product.name?.trim() && product.category && product.condition && imageCount >= 1 && imageCount <= MAX_IMAGES)
 }
 
 function ProductImage({ product, className }) {
@@ -43,7 +44,7 @@ export default function Products({ onAdd }) {
   const load = useCallback(async () => {
     try {
       const [products, availableCategories] = await Promise.all([getProducts(), getCategories()])
-      setItems(products)
+      setItems(sortProductsNewestFirst(products))
       setCategories(availableCategories)
       setError("")
     } catch (loadError) {
@@ -58,7 +59,7 @@ export default function Products({ onAdd }) {
     Promise.all([getProducts(), getCategories()])
       .then(([products, availableCategories]) => {
         if (!active) return
-        setItems(products)
+        setItems(sortProductsNewestFirst(products))
         setCategories(availableCategories)
         setError("")
       })
@@ -94,8 +95,6 @@ export default function Products({ onAdd }) {
   const productKeys = createUniqueKeys(shown, (product) => (
     product.backendId || product.productId || product.id || product._id || product.key
   ), "admin-product")
-  console.log("[AdminProducts]", shown)
-
   async function toggle(product) {
     setError("")
     try {
@@ -175,12 +174,12 @@ export default function Products({ onAdd }) {
                     <td className="px-3 py-3 text-slate-600">{getCategoryLabel(product, categoryMap) || "—"}</td>
                     <td className="px-3 py-3 text-slate-600">{getProductCondition(product) || "—"}</td>
                     <td className="px-3 py-3 font-semibold tabular-nums">{getProductPrice(product)}</td>
-                    <td className="px-3 py-3 text-slate-600">{Math.min(4, product.images?.length || (product.image ? 1 : 0))} / 4</td>
+                    <td className="px-3 py-3 text-slate-600">{Math.min(MAX_IMAGES, product.images?.length || (product.image ? 1 : 0))} / {MAX_IMAGES}</td>
                     <td className="px-3 py-3"><ProductState isActive={product.isActive} /></td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
-                        <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before activating." : undefined} onClick={() => toggle(product)} className="min-h-9 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
-                        <button type="button" className="min-h-9 rounded-md px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50">Delete</button>
+                        <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? `Complete required fields and add 1–${MAX_IMAGES} photos before activating.` : undefined} onClick={() => toggle(product)} className="min-h-9 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
+                        <button type="button" disabled title="Product deletion is not available in this dashboard." className="min-h-9 cursor-not-allowed rounded-md px-2 text-xs font-semibold text-rose-600 opacity-50">Delete</button>
                       </div>
                     </td>
                   </tr>
@@ -198,10 +197,10 @@ export default function Products({ onAdd }) {
                     <ProductState isActive={product.isActive} />
                   </div>
                   <p className="mt-1 text-xs text-slate-500">{getCategoryLabel(product, categoryMap) || "—"} · {getProductCondition(product) || "—"}</p>
-                  <p className="mt-1 text-xs font-semibold tabular-nums">{getProductPrice(product)} <span className="font-normal text-slate-500">· {Math.min(4, product.images?.length || (product.image ? 1 : 0))} / 4 photos</span></p>
+                  <p className="mt-1 text-xs font-semibold tabular-nums">{getProductPrice(product)} <span className="font-normal text-slate-500">· {Math.min(MAX_IMAGES, product.images?.length || (product.image ? 1 : 0))} / {MAX_IMAGES} photos</span></p>
                   <div className="mt-2 flex flex-wrap gap-3">
-                    <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–4 photos before activating." : undefined} onClick={() => toggle(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
-                    <button type="button" className="text-xs font-semibold text-rose-600">Delete</button>
+                    <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? `Complete required fields and add 1–${MAX_IMAGES} photos before activating.` : undefined} onClick={() => toggle(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
+                    <button type="button" disabled title="Product deletion is not available in this dashboard." className="cursor-not-allowed text-xs font-semibold text-rose-600 opacity-50">Delete</button>
                   </div>
                 </div>
               </article>
