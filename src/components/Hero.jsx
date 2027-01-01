@@ -12,13 +12,6 @@ const ANIMATION_DURATION = 9000
 const CAMERA_START = { x: -500, y: -281.25, width: 2600, height: 1462.5 }
 const CAMERA_INTERIOR = { x: 365, y: 280, width: 870, height: 489.375 }
 
-const SHELVES = [
-  { id: "flagship", label: "Flagship", title: "The flagship shelf.", categories: ["phones", "laptops", "gaming-consoles", "audio"] },
-  { id: "games", label: "Games", title: "The games aisle.", categories: ["gaming-consoles", "audio"] },
-  { id: "creator", label: "Creator", title: "Creator corner.", categories: ["cameras", "audio", "laptops"] },
-  { id: "daily", label: "Daily", title: "Good things, daily.", categories: ["wearables", "accessories", "audio"] },
-]
-
 const INITIAL_PHASE = {
   showSettledUI: false,
   showShowcasePanel: false,
@@ -41,33 +34,6 @@ function getCameraViewBox(progress) {
   return Object.keys(CAMERA_START)
     .map((key) => CAMERA_START[key] + (CAMERA_INTERIOR[key] - CAMERA_START[key]) * progress)
     .join(" ")
-}
-
-function getShelfProducts(categorySlugs, catalogProducts) {
-  const availableProducts = Array.isArray(catalogProducts) ? catalogProducts : []
-  const groups = categorySlugs.map((category) => availableProducts.filter((product) => {
-    if (product.isActive === false) return false
-    const productCategory = typeof product.category === "object"
-      ? product.category?.slug || product.category?.name || product.category?.title
-      : product.category || product.categoryTitle
-    return normalizeCategory(productCategory) === normalizeCategory(category)
-  }))
-  const selectedProducts = []
-  const seenIds = new Set()
-  const groupLength = Math.max(0, ...groups.map((group) => group.length))
-
-  for (let index = 0; index < groupLength && selectedProducts.length < 4; index += 1) {
-    groups.forEach((group) => {
-      const product = group[index]
-      const productId = product?.productId ?? product?.id ?? product?._id ?? product?.slug
-      if (product && productId != null && !seenIds.has(String(productId)) && selectedProducts.length < 4) {
-        seenIds.add(String(productId))
-        selectedProducts.push(product)
-      }
-    })
-  }
-
-  return selectedProducts
 }
 
 function getProductPrice(product) {
@@ -245,16 +211,12 @@ function StorefrontScene({ svgRef }) {
 }
 
 function ShowcasePanel({
-  activeShelf,
   addItem,
   isInteractive,
   panelRef,
-  productsByShelf,
+  products,
   categories,
-  onSelectShelf,
 }) {
-  const shelf = SHELVES.find((item) => item.id === activeShelf) || SHELVES[0]
-  const products = productsByShelf[shelf.id] || []
   const productKeys = createUniqueKeys(products, (product) => (
     product.productId ?? product.id ?? product._id ?? product.slug
   ), "hero-product")
@@ -263,49 +225,23 @@ function ShowcasePanel({
     <div
       ref={panelRef}
       role="region"
-      aria-label="Curated product shelf"
+      aria-label="Storefront products"
       aria-hidden={!isInteractive}
       inert={!isInteractive || undefined}
       className={`w-full max-w-[570px] overflow-hidden rounded-2xl border border-white/15 bg-[#0B1526] p-3.5 shadow-[0_18px_50px_rgba(0,0,0,0.45)] backdrop-blur-md sm:p-4 ${isInteractive ? "pointer-events-auto" : "pointer-events-none"}`}
       style={{ opacity: 0, transform: "translateY(16px)", willChange: "transform, opacity" }}
     >
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[#F5C518]">
-            Curated shelf · {shelf.label}
-          </p>
-          <h3 className="mt-1 text-base font-semibold leading-tight text-white sm:text-lg">{shelf.title}</h3>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[#F5C518]">
+          Storefront products
+        </p>
         <Link to="/shop" className="mb-0.5 whitespace-nowrap text-[10px] font-semibold text-[#F5C518] hover:text-white">
           Shop all →
         </Link>
       </div>
 
-      <div className="my-2.5 grid grid-cols-4 gap-1" role="group" aria-label="Choose a product shelf">
-        {SHELVES.map((item) => {
-          const isActive = item.id === shelf.id
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-label={item.title}
-              aria-pressed={isActive}
-              disabled={!isInteractive}
-              onClick={() => onSelectShelf(item.id)}
-              className={`whitespace-nowrap rounded-none border px-2 py-1 text-center text-[10px] font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5C518] ${
-                isActive
-                  ? "border-[#F5C518] bg-[#F5C518] text-[#0B1526]"
-                  : "border-white/15 text-[var(--brand-muted)] hover:border-white/40 hover:text-white"
-              }`}
-            >
-              {item.label}
-            </button>
-          )
-        })}
-      </div>
-
       {products.length > 0 ? (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="mt-2.5 grid grid-cols-2 gap-2">
           {products.map((product, index) => {
             const productId = product.productId ?? product.id ?? product._id ?? product.slug
             const productUrl = productId == null || String(productId).trim() === ""
@@ -326,57 +262,55 @@ function ShowcasePanel({
               : product.brand || ""
             const metadata = [brandName, categoryTitle].filter(Boolean).join(" · ")
             const price = getProductPrice(product)
-            const priceLabel = price == null ? "Ask for price on WhatsApp" : formatNaira(price)
+            const priceLabel = price == null ? "Ask price on WhatsApp" : formatNaira(price)
+            const productName = product.name || "Product"
 
             return (
               <article
                 key={productKeys[index]}
-                className="group relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-[#101D33] transition-colors hover:border-[#F5C518]"
+                className="group relative flex min-w-0 items-center overflow-hidden rounded-xl border border-white/10 bg-[#101D33] transition-colors hover:border-[#F5C518]"
               >
-                <Link
-                  to={productUrl}
-                  aria-label={`${product.name}, ${priceLabel}`}
-                  className={`flex min-w-0 flex-1 items-center gap-2 p-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5C518] ${price == null ? "pr-2" : "pr-9"}`}
-                >
-                  <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-white/5 sm:h-14 sm:w-14 lg:h-16 lg:w-16">
+                <div className={`flex min-w-0 flex-1 items-center gap-2 p-2 ${price == null ? "pr-2" : "pr-9"}`}>
+                  <Link to={productUrl} aria-label={`${productName} product image`} className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-white/5 sm:h-14 sm:w-14 lg:h-16 lg:w-16">
                     <ProductArtwork
                       product={product}
                       imageClassName="h-full w-full object-contain p-1"
                       loading="eager"
                     />
-                  </span>
+                  </Link>
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-[9px] uppercase tracking-wide text-white/60">{metadata}</span>
-                    <span className="line-clamp-2 text-[10px] font-semibold leading-tight text-white sm:text-[11px]">{product.name}</span>
-                    {price != null && <span className="mt-0.5 truncate text-[10px] font-semibold tabular-nums text-[#F5C518] sm:text-[11px]">{formatNaira(price)}</span>}
+                    <span className="truncate text-[9px] uppercase tracking-wide text-white/60">{metadata || "Details pending"}</span>
+                    <Link to={productUrl} aria-label={`${productName}, ${priceLabel}`} className="line-clamp-2 text-[10px] font-semibold leading-tight text-white sm:text-[11px]">
+                      {productName}
+                    </Link>
+                    {price == null ? (
+                      <a href={priceInquiryUrl(product)} target="_blank" rel="noopener noreferrer" className="mt-0.5 truncate text-[10px] font-semibold text-[#F5C518] hover:text-[#FFD84D] sm:text-[11px]">
+                        Ask price on WhatsApp
+                      </a>
+                    ) : (
+                      <span className="mt-0.5 truncate text-[10px] font-semibold tabular-nums text-[#F5C518] sm:text-[11px]">
+                        {formatNaira(price)}
+                      </span>
+                    )}
                   </span>
-                </Link>
+                </div>
                 {price != null ? (
                   <button
                     type="button"
                     onClick={() => addItem(product)}
                     disabled={!isInteractive}
-                    aria-label={`Add ${product.name} to bag`}
+                    aria-label={`Add ${productName} to bag`}
                     className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-[#F5C518] text-base font-semibold leading-none text-[#0B1526] transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed"
                   >
                     +
                   </button>
-                ) : (
-                  <a
-                    href={priceInquiryUrl(product)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mx-2 mb-2 inline-flex w-[calc(100%-1rem)] items-center justify-center rounded-md bg-[#F5C518] px-2 py-1.5 text-center text-[9px] font-semibold leading-tight text-[#0B1526] hover:bg-[#FFD33D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white xl:text-[10px]"
-                  >
-                    Ask for price on WhatsApp
-                  </a>
-                )}
+                ) : null}
               </article>
             )
           })}
         </div>
       ) : (
-        <p className="py-3 text-xs text-[var(--brand-muted)]">No products in this collection yet.</p>
+        <p className="py-3 text-xs text-[var(--brand-muted)]">No products available yet.</p>
       )}
     </div>
   )
@@ -386,18 +320,17 @@ export default function Hero() {
   const { addItem } = useCart()
   const { products: catalogProducts, categories } = useCatalogStore()
   const [phase, setPhase] = useState(INITIAL_PHASE)
-  const [activeShelf, setActiveShelf] = useState("flagship")
   const phaseRef = useRef(INITIAL_PHASE)
   const svgRef = useRef(null)
   const introCopyRef = useRef(null)
   const settledCopyRef = useRef(null)
   const panelRef = useRef(null)
 
-  const productsByShelf = useMemo(() => Object.fromEntries(
-    SHELVES.map((shelf) => [shelf.id, getShelfProducts(shelf.categories, catalogProducts)]),
+  const showcaseProducts = useMemo(() => (
+    (Array.isArray(catalogProducts) ? catalogProducts : [])
+      .filter((product) => product.isActive !== false)
+      .slice(0, 4)
   ), [catalogProducts])
-
-  const selectShelf = (id) => setActiveShelf(id)
 
   useEffect(() => {
     const svg = svgRef.current
@@ -575,13 +508,11 @@ export default function Hero() {
 
           <div className={`flex w-full min-w-0 justify-center lg:flex-1 lg:justify-end ${phase.showShowcasePanel ? "" : "pointer-events-none"}`}>
             <ShowcasePanel
-              activeShelf={activeShelf}
               addItem={addItem}
               isInteractive={phase.showShowcasePanel}
               panelRef={panelRef}
-              productsByShelf={productsByShelf}
+              products={showcaseProducts}
               categories={categories}
-              onSelectShelf={selectShelf}
             />
           </div>
         </div>
