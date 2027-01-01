@@ -4,6 +4,17 @@ import { ADMIN_EXPIRY_KEY, ADMIN_TOKEN_KEY, apiClient } from "../../services/api
 let onSessionInvalidated = () => {}
 let expiryTimer = null
 let scheduledExpiry = null
+export const MAX_PRODUCT_IMAGES = 4
+
+export function getAdminUserMessage(error) {
+  const status = error?.status ?? error?.cause?.response?.status
+  if (status === 401) return "Couldn't sign in again. Please log in."
+  if (status === 403) return "You don't have permission to complete this action."
+  if (status === 409) return "This product is already being updated. Try again."
+  if (status === 404) return "This product could not be found. Refresh and try again."
+  if (status === 422) return "Some information couldn't be accepted. Please review it and try again."
+  return "Unable to complete right now. Please try again."
+}
 
 export function setSessionInvalidationHandler(handler) {
   onSessionInvalidated = handler || (() => {})
@@ -422,11 +433,6 @@ function productContractPayload({ name, description, brandId, categoryIds, varia
       if (!Number.isFinite(price) || price < 0) {
         throw new Error("Variant prices must be finite non-negative numbers.")
       }
-      const stockValue = String(variant.stock ?? "").trim()
-      const stock = Number(stockValue)
-      if (!stockValue || !Number.isSafeInteger(stock) || stock < 0) {
-        throw new Error("Variant stock must be a finite non-negative integer.")
-      }
       const attributes = Array.isArray(variant.attributes) ? variant.attributes : []
       const attributeIds = attributes.map((attribute) => positiveInteger(attribute.attributeId, "Attribute ID"))
       if (new Set(attributeIds).size !== attributeIds.length) {
@@ -435,7 +441,6 @@ function productContractPayload({ name, description, brandId, categoryIds, varia
       return {
         sku: String(variant.sku || "").trim(),
         price,
-        stock,
         attributes: attributes.map((attribute, index) => {
           const optionId = attribute.optionId == null || attribute.optionId === "" ? null : attribute.optionId
           const customValue = String(attribute.customValue || "").trim()
@@ -463,19 +468,15 @@ function productContractPayload({ name, description, brandId, categoryIds, varia
 
 export function validateProductImages(images) {
   const files = Array.from(images || [])
-  if (files.length < 1 || files.length > 6) {
-    throw new Error("Choose between 1 and 6 product images.")
+  if (files.length < 1 || files.length > MAX_PRODUCT_IMAGES) {
+    throw new Error(`Choose between 1 and ${MAX_PRODUCT_IMAGES} product images.`)
   }
-  const maxBytes = 10 * 1024 * 1024
   for (const file of files) {
     if (!file.size) {
-      throw new Error(`${file.name || "Each image"} must not be empty.`)
+      throw new Error("Remove empty photos before uploading.")
     }
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      throw new Error(`${file.name || "Each image"} must be JPEG, PNG, or WEBP.`)
-    }
-    if (file.size > maxBytes) {
-      throw new Error(`${file.name || "Each image"} must be 10 MiB or smaller.`)
+      throw new Error("Choose JPEG, PNG, or WebP photos.")
     }
   }
   return files

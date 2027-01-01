@@ -22,6 +22,8 @@ import {
   uploadAuthorizedProductImage,
   registerProductImage,
   validateProductImages,
+  MAX_PRODUCT_IMAGES,
+  getAdminUserMessage,
 } from "../../utils/admin/api.js"
 import { formatNaira } from "../../utils/admin/constants.js"
 import { getCategoryLabel, getProductCondition, getProductPrice } from "../../utils/admin/productDisplay.js"
@@ -32,14 +34,14 @@ import { createUniqueKeys } from "../../utils/uniqueKeys.js"
 const INPUT = "mt-1.5 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
 const CARD = "rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
 const PAGE_SIZE = 5
-const MAX_IMAGES = 6
+const MAX_IMAGES = MAX_PRODUCT_IMAGES
 
 function emptyForm() {
   return {
     name: "",
     brandId: "",
     categoryId: "",
-    variants: [{ sku: "", price: "", stock: "0", attributes: [] }],
+    variants: [{ sku: "", price: "", attributes: [] }],
     price: "",
     specs: [],
     description: "",
@@ -103,6 +105,15 @@ function getErrorStatus(error) {
   return error?.status ?? error?.cause?.response?.status ?? null
 }
 
+function getUserFriendlyError(error, isPhotoUpload = false) {
+  const status = getErrorStatus(error)
+  if (isPhotoUpload && status === 422) return "Some photos couldn't be accepted. Please choose different photos."
+  if (isPhotoUpload && ![401, 403, 404, 409].includes(status)) {
+    return "Some photos couldn't be uploaded. Please retry."
+  }
+  return getAdminUserMessage(error)
+}
+
 function attributeOptions(attribute) {
   const options = attribute.options || attribute.attributeOptions || attribute.values || []
   return Array.isArray(options) ? options : []
@@ -129,7 +140,7 @@ export default function ProductForm() {
   const [busy, setBusy] = useState(false)
   const [success, setSuccess] = useState("")
   const [uploadToastVisible, setUploadToastVisible] = useState(false)
-  const [uploadToastMessage, setUploadToastMessage] = useState("Product uploaded")
+  const [uploadToastMessage, setUploadToastMessage] = useState("Product created")
   const [deletingIds, setDeletingIds] = useState(() => new Set())
   const deletingIdsRef = useRef(new Set())
   const [targetProduct, setTargetProduct] = useState(null)
@@ -160,7 +171,7 @@ export default function ProductForm() {
         setAttributes(availableAttributes)
       })
       .catch((error) => {
-        if (active) setPageError(error.message || "Could not load products.")
+        if (active) setPageError(getUserFriendlyError(error))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -207,10 +218,6 @@ export default function ProductForm() {
   const selectedPhoto = form.images[selectedImage] || ""
   const priceError = form.variants.some((variant) =>
     variant.price.trim() === "" || !Number.isFinite(Number(variant.price)) || Number(variant.price) < 0)
-  const stockError = form.variants.some((variant) => {
-    const stock = Number(variant.stock)
-    return String(variant.stock).trim() === "" || !Number.isSafeInteger(stock) || stock < 0
-  })
   const publishReady = Boolean(
     form.images.length >= 1
     && form.images.length <= MAX_IMAGES
@@ -220,7 +227,6 @@ export default function ProductForm() {
     && form.variants.length > 0
     && form.variants.every((variant) => variant.sku.trim() && variant.sku.trim().length <= 100 && variant.price !== "")
     && !priceError
-    && !stockError,
   )
 
   function updateField(key, value) {
@@ -274,18 +280,12 @@ export default function ProductForm() {
     const accepted = files.slice(0, slots)
     const empty = accepted.find((file) => !file.size)
     if (empty) {
-      setImageError(`"${empty.name}" is empty.`)
+      setImageError("Remove empty photos before uploading.")
       return
     }
     const invalid = accepted.find((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type))
     if (invalid) {
-      setImageError(`"${invalid.name}" is not a JPG, PNG, or WEBP image.`)
-      return
-    }
-
-    const oversized = accepted.find((file) => file.size > 10 * 1024 * 1024)
-    if (oversized) {
-      setImageError(`"${oversized.name}" exceeds the 10 MiB image limit.`)
+      setImageError("Choose JPEG, PNG, or WebP photos.")
       return
     }
     try {
@@ -303,8 +303,8 @@ export default function ProductForm() {
         ...current,
         images: [...current.images, ...prepared.map((image) => image.previewUrl)].slice(0, MAX_IMAGES),
       }))
-    } catch (error) {
-      setImageError(error.message || "Could not prepare the selected images.")
+    } catch {
+      setImageError("Couldn't prepare those photos. Please try again.")
     }
   }
 
@@ -379,13 +379,7 @@ export default function ProductForm() {
         }
       }
     } catch (error) {
-      const message = getErrorStatus(error) === 409
-        ? `Conflict (409): ${error.message || "This image could not be registered."}`
-        : error.message || "Image upload failed."
-      console.error("Product image upload or registration failed.", {
-        fileName: pending.file.name,
-        error: message,
-      })
+      const message = getUserFriendlyError(error, true)
       setImageUploadStatuses((current) => ({
         ...current,
         [pending.previewUrl]: {
@@ -427,7 +421,7 @@ export default function ProductForm() {
         try {
           await finishProductUpload(createdProductId)
         } catch (error) {
-          setPageError(`Images are registered, but product finalization failed: ${error.message || "Request failed."}`)
+          setPageError(getUserFriendlyError(error))
         }
       }
     }
@@ -448,7 +442,7 @@ export default function ProductForm() {
     setSelectedImage(0)
   }
 
-  function showProductUploadedToast(message = "Product uploaded") {
+  function showProductUploadedToast(message = "Product created") {
     if (uploadToastTimerRef.current !== null) clearTimeout(uploadToastTimerRef.current)
     setUploadToastMessage(message)
     setUploadToastVisible(true)
@@ -516,11 +510,6 @@ export default function ProductForm() {
       return value === "" || !Number.isFinite(Number(value)) || Number(value) < 0
     })) nextErrors.variants = "Enter a finite, non-negative price for every variant."
     else if (form.variants.some((variant) => {
-      const value = String(variant.stock).trim()
-      const stock = Number(value)
-      return value === "" || !Number.isSafeInteger(stock) || stock < 0
-    })) nextErrors.variants = "Enter a finite, non-negative whole-number stock for every variant."
-    else if (form.variants.some((variant) => {
       const attributeIds = variant.attributes
         .map((attribute) => toPositiveInteger(attribute.attributeId))
         .filter((id) => id != null)
@@ -571,7 +560,6 @@ export default function ProductForm() {
       variants: form.variants.map((variant) => ({
         sku: variant.sku.trim(),
         price: Number(variant.price),
-        stock: Number(variant.stock),
         attributes: variant.attributes.filter((attribute) => attribute.attributeId).map((attribute) => ({
           attributeId: toPositiveInteger(attribute.attributeId),
           ...(attribute.optionId && attribute.optionId !== "__custom__"
@@ -609,7 +597,7 @@ export default function ProductForm() {
         try {
           await finishProductUpload(savedId, Boolean(isActive && form.isActive))
         } catch (error) {
-          setPageError(`Images are registered, but product finalization failed: ${error.message || "Request failed."}`)
+          setPageError(getUserFriendlyError(error))
         }
       }
     } catch (error) {
@@ -619,11 +607,11 @@ export default function ProductForm() {
           {
             ...current[image.previewUrl],
             status: "failed",
-            error: error.message || "Could not authorize the selected images.",
+            error: getUserFriendlyError(error, true),
           },
         ])))
       } else {
-        setPageError(error.message || "Could not create this product.")
+        setPageError(getUserFriendlyError(error))
       }
     }
     setBusy(false)
@@ -639,7 +627,7 @@ export default function ProductForm() {
       await setProductStatus(product.backendId, !product.isActive)
       setItems(await getProducts())
     } catch (error) {
-      setPageError(error.message || "Could not update product status.")
+      setPageError(getUserFriendlyError(error))
     }
   }
 
@@ -677,15 +665,15 @@ export default function ProductForm() {
           setItems(sortProductsNewestFirst(refreshedProducts)
             .filter((item) => String(item.backendId) !== productId))
           setPageError("Product not found. The catalog was refreshed.")
-        } catch (refreshError) {
+        } catch {
           setItems((current) => current.filter((item) => String(item.backendId) !== productId))
-          setPageError(`Product not found. The local row was removed, but the catalog could not be refreshed: ${refreshError.message || "Request failed."}`)
+          setPageError("Product not found. The local row was removed, but the catalog could not be refreshed.")
         }
         setTargetProduct(null)
         setDeleteError("")
         showProductUploadedToast("Product removed from catalog")
       } else {
-        setDeleteError(deleteError.message || "Could not delete product.")
+        setDeleteError(getUserFriendlyError(deleteError))
       }
     } finally {
       deletingIdsRef.current.delete(productId)
@@ -698,7 +686,6 @@ export default function ProductForm() {
   }
 
   if (loading) return <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">Loading catalog…</p>
-  console.log("[AdminProductForm CatalogList]", visibleItems)
 
   return (
     <div className="space-y-5">
@@ -809,7 +796,7 @@ export default function ProductForm() {
                     </ul>
                   )}
                   <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy || Boolean(createdProductId)} className="sr-only" aria-label="Add product images" onChange={(event) => { handleImageFiles(event.target.files); event.target.value = "" }} />
-                  <p className="mt-2 text-xs text-slate-500">First image in each variant scope is primary · JPEG, PNG, or WebP · Up to {MAX_IMAGES} images · Max 10 MiB each</p>
+                  <p className="mt-2 text-xs text-slate-500">First image in each variant scope is primary · JPEG, PNG, or WebP · Up to {MAX_IMAGES} images</p>
                   {imageError && <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{imageError}</p>}
                   {errors.images && <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{errors.images}</p>}
                 </section>
@@ -823,7 +810,7 @@ export default function ProductForm() {
                       </div>
                     )}
                     <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800">
-                      <span>Product created (ID: {createdProductId}).</span>
+                      <span>Product created</span>
                       <button type="button" onClick={startNewProduct} className="rounded-md border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold">Create another product</button>
                     </div>
                   </>
@@ -863,7 +850,7 @@ export default function ProductForm() {
                 <section>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold">Initial Variants <span className="text-rose-600">*</span></h3>
-                    <button type="button" onClick={() => setForm((current) => ({ ...current, variants: [...current.variants, { sku: "", price: "", stock: "0", attributes: [] }] }))} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-dashed border-slate-300 px-3 text-xs font-semibold text-slate-600 hover:border-blue-400 hover:text-blue-700"><FiPlus aria-hidden />Add variant</button>
+                    <button type="button" onClick={() => setForm((current) => ({ ...current, variants: [...current.variants, { sku: "", price: "", attributes: [] }] }))} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-dashed border-slate-300 px-3 text-xs font-semibold text-slate-600 hover:border-blue-400 hover:text-blue-700"><FiPlus aria-hidden />Add variant</button>
                   </div>
                   <div className="mt-3 space-y-3">
                     {form.variants.map((variant, variantIndex) => (
@@ -881,10 +868,6 @@ export default function ProductForm() {
                           <div>
                             <label htmlFor={`variant-${variantIndex}-price`} className="text-xs font-semibold">Price <span className="text-rose-600">*</span></label>
                             <input id={`variant-${variantIndex}-price`} required type="number" min="0" step="any" value={variant.price} onChange={(event) => updateVariant(variantIndex, "price", event.target.value)} placeholder="0.00" className={INPUT} />
-                          </div>
-                          <div>
-                            <label htmlFor={`variant-${variantIndex}-stock`} className="text-xs font-semibold">Stock <span className="text-rose-600">*</span></label>
-                            <input id={`variant-${variantIndex}-stock`} required type="number" min="0" step="1" value={variant.stock} onChange={(event) => updateVariant(variantIndex, "stock", event.target.value)} placeholder="0" className={INPUT} />
                           </div>
                         </div>
                         <div>

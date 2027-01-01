@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { useOutletContext } from "react-router-dom"
 import { FiArrowRight, FiBox, FiPlus, FiTag, FiFileText } from "react-icons/fi"
-import { getCategories, getProducts } from "../../utils/admin/api.js"
+import { getAdminUserMessage, getCategories, getProducts } from "../../utils/admin/api.js"
 import { formatNaira } from "../../utils/admin/constants.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
 import { createUniqueKeys } from "../../utils/uniqueKeys.js"
@@ -24,7 +24,7 @@ export default function Overview({ onAdd, onGoProducts }) {
         }
       })
       .catch((loadError) => {
-        if (active) setError(loadError.message || "Could not load catalog data.")
+        if (active) setError(getAdminUserMessage(loadError))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -45,8 +45,6 @@ export default function Overview({ onAdd, onGoProducts }) {
   const recentProductKeys = createUniqueKeys(recent, (product) => (
     product.backendId || product.productId || product.id || product._id || product.key
   ), "overview-product")
-  console.log("[AdminOverview RecentProducts]", recent)
-
   const metrics = [
     { label: "Active Products", value: activeCount, icon: FiBox, color: "bg-blue-50 text-blue-700" },
     { label: "Categories", value: activeCategoryCount, icon: FiTag, color: "bg-violet-50 text-violet-700" },

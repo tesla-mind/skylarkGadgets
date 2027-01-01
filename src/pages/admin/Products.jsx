@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useOutletContext } from "react-router-dom"
 import { FiPlus, FiSearch } from "react-icons/fi"
 import ConfirmDeleteModal from "../../components/admin/ConfirmDeleteModal.jsx"
-import { deleteProduct, getCategories, getProducts, setProductStatus } from "../../utils/admin/api.js"
+import { deleteProduct, getAdminUserMessage, getCategories, getProducts, setProductStatus } from "../../utils/admin/api.js"
 import { getCategoryLabel, getProductCondition, getProductPrice } from "../../utils/admin/productDisplay.js"
 import { sortProductsNewestFirst } from "../../utils/admin/productSorting.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
@@ -56,7 +56,7 @@ export default function Products({ onAdd }) {
       setError("")
       return true
     } catch (loadError) {
-      setError(loadError.message || "Could not load products.")
+      setError(getAdminUserMessage(loadError))
       return false
     } finally {
       setLoading(false)
@@ -77,7 +77,7 @@ export default function Products({ onAdd }) {
         setError("")
       })
       .catch((loadError) => {
-        if (active) setError(loadError.message || "Could not load products.")
+        if (active) setError(getAdminUserMessage(loadError))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -114,7 +114,7 @@ export default function Products({ onAdd }) {
       await setProductStatus(product.backendId, !product.isActive)
       await load()
     } catch (actionError) {
-      setError(actionError.message || "Could not update product status.")
+      setError(getAdminUserMessage(actionError))
     }
   }
 
@@ -165,7 +165,7 @@ export default function Products({ onAdd }) {
         setDeleteError("")
         showToast("Product removed from catalog")
       } else {
-        setDeleteError(deleteError.message || "Could not delete product.")
+        setDeleteError(getAdminUserMessage(deleteError))
       }
     } finally {
       deletingIdsRef.current.delete(productId)

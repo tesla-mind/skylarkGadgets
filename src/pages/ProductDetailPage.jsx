@@ -133,9 +133,8 @@ export default function ProductDetailPage() {
             {variants.map((variant, index) => <option key={variantKeys[index]} value={variantKeys[index]}>{variant.sku || `Option ${index + 1}`} · {formatNaira(variant.price)}</option>)}
           </select>
         </label>}
-        {variants.length > 0 && <section className="mt-6"><h2 className="text-sm font-semibold">Variants and stock</h2><ul className="mt-3 space-y-3">{variants.map((variant, index) => {
+        {variants.length > 0 && <section className="mt-6"><h2 className="text-sm font-semibold">Variants</h2><ul className="mt-3 space-y-3">{variants.map((variant, index) => {
           const attributes = formatVariantAttributes(variant.attributes)
-          const stock = variant.stock ?? variant.quantity
           const isSelected = variantKeys[index] === selectedVariantKey
           return <li key={variantKeys[index]} className={`rounded-lg border p-3 ${isSelected ? "border-blue-400 bg-blue-50/40" : "border-slate-200"}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -143,7 +142,6 @@ export default function ProductDetailPage() {
               <p className="text-sm font-semibold">{formatNaira(variant.price)}</p>
             </div>
             {attributes && <p className="mt-1 text-xs text-slate-600">{attributes}</p>}
-            <p className="mt-1 text-xs text-slate-500">{stock == null ? "Stock information unavailable" : `${stock} in stock`}</p>
           </li>
         })}</ul></section>}
         {product.specs?.length > 0 && <><h2 className="mt-8 text-sm font-semibold">Good to know</h2><ul className="mt-3 space-y-2">{product.specs.map((spec, index) => { const label = typeof spec === "string" ? spec : [spec.label || spec.key, spec.value || spec.text].filter(Boolean).join(": "); return <li key={`${label}-${index}`} className="flex items-center gap-2 text-sm leading-relaxed text-slate-600"><FiCheck aria-hidden className="text-[#2563EB]" />{label}</li> })}</ul></>}
