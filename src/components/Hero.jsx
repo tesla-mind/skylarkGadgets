@@ -266,7 +266,7 @@ function ShowcasePanel({
       aria-label="Curated product shelf"
       aria-hidden={!isInteractive}
       inert={!isInteractive || undefined}
-      className={`w-full max-w-[900px] overflow-hidden rounded-2xl border border-white/15 bg-[#0B1526] p-3.5 shadow-[0_18px_50px_rgba(0,0,0,0.45)] backdrop-blur-md sm:p-4 ${isInteractive ? "pointer-events-auto" : "pointer-events-none"}`}
+      className={`w-full max-w-[570px] overflow-hidden rounded-2xl border border-white/15 bg-[#0B1526] p-3.5 shadow-[0_18px_50px_rgba(0,0,0,0.45)] backdrop-blur-md sm:p-4 ${isInteractive ? "pointer-events-auto" : "pointer-events-none"}`}
       style={{ opacity: 0, transform: "translateY(16px)", willChange: "transform, opacity" }}
     >
       <div className="flex items-end justify-between gap-3">
@@ -305,7 +305,7 @@ function ShowcasePanel({
       </div>
 
       {products.length > 0 ? (
-        <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2">
           {products.map((product, index) => {
             const productId = product.productId ?? product.id ?? product._id ?? product.slug
             const productUrl = productId == null || String(productId).trim() === ""
@@ -336,9 +336,9 @@ function ShowcasePanel({
                 <Link
                   to={productUrl}
                   aria-label={`${product.name}, ${priceLabel}`}
-                  className={`flex min-w-0 flex-1 items-center gap-2 p-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5C518] xl:flex-col xl:items-stretch xl:gap-1 xl:p-2 ${price == null ? "pr-2" : "pr-9 xl:pb-10 xl:pr-2"}`}
+                  className={`flex min-w-0 flex-1 items-center gap-2 p-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5C518] ${price == null ? "pr-2" : "pr-9"}`}
                 >
-                  <span className="relative aspect-square h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-white/5 sm:h-12 sm:w-12 xl:aspect-[3/2] xl:h-auto xl:w-full">
+                  <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-white/5 sm:h-14 sm:w-14 lg:h-16 lg:w-16">
                     <ProductArtwork
                       product={product}
                       imageClassName="h-full w-full object-contain p-1"
@@ -357,7 +357,7 @@ function ShowcasePanel({
                     onClick={() => addItem(product)}
                     disabled={!isInteractive}
                     aria-label={`Add ${product.name} to bag`}
-                    className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-[#F5C518] text-base font-semibold leading-none text-[#0B1526] transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed xl:bottom-2 xl:top-auto xl:translate-y-0"
+                    className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-[#F5C518] text-base font-semibold leading-none text-[#0B1526] transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed"
                   >
                     +
                   </button>
@@ -527,12 +527,12 @@ export default function Hero() {
         className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-r from-[#0B1526]/95 via-[#0B1526]/75 to-transparent max-lg:from-[#0B1526]/90 max-lg:via-[#0B1526]/65 max-lg:to-[#0B1526]/30"
       />
 
-      <div className="relative z-20 mx-auto flex h-full w-full max-w-[1680px] items-center px-5 pb-16 pt-10 sm:px-8 sm:pb-20 sm:pt-12 lg:px-10 xl:px-12">
+      <div className="relative z-20 mx-auto flex h-full w-full max-w-[1280px] items-center px-4 pb-16 pt-10 sm:px-6 sm:pb-20 sm:pt-12 lg:px-10">
         <div
           ref={introCopyRef}
           aria-hidden={phase.showSettledUI}
           inert={phase.showSettledUI || undefined}
-          className="pointer-events-none absolute inset-x-5 top-1/2 max-w-lg -translate-y-1/2 text-center sm:inset-x-8 lg:inset-x-10 lg:text-left xl:inset-x-12"
+          className="pointer-events-none absolute inset-x-4 top-1/2 max-w-lg -translate-y-1/2 text-center sm:inset-x-6 lg:inset-x-10 lg:text-left"
           style={{ opacity: 1, transform: "translateY(-50%)", willChange: "transform, opacity" }}
         >
           <p className="flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--amber)] lg:justify-start">
