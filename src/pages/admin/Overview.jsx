@@ -63,8 +63,9 @@ export default function Overview({ onAdd, onGoProducts }) {
   }, [])
 
   const uniqueProducts = useMemo(() => dedupeProducts(products), [products])
-  const activeCount = uniqueProducts.filter((product) => product.isActive).length
-  const inactiveCount = uniqueProducts.filter((product) => !product.isActive).length
+  const activeCount = uniqueProducts.filter((product) => product.isActive === true).length
+  const inactiveCount = uniqueProducts.filter((product) => product.isActive === false).length
+  const unknownStatusCount = uniqueProducts.length - activeCount - inactiveCount
   const activeCategoryCount = categories.length
   const categoryCounts = useMemo(() => {
     const hasProductRecords = uniqueProducts.length > 0
@@ -73,7 +74,7 @@ export default function Overview({ onAdd, onGoProducts }) {
         ? uniqueProducts.filter((product) => productBelongsToCategory(product, category))
         : []
       const activeCount = hasProductRecords
-        ? matchingProducts.filter((product) => product.isActive).length
+        ? matchingProducts.filter((product) => product.isActive === true).length
         : getBackendCategoryCount(category, "active") ?? 0
       const totalCount = hasProductRecords
         ? matchingProducts.length
@@ -125,6 +126,7 @@ export default function Overview({ onAdd, onGoProducts }) {
               </article>
             ))}
           </section>
+          {unknownStatusCount > 0 && <p role="status" className="text-xs text-amber-700">{unknownStatusCount} product{unknownStatusCount === 1 ? "" : "s"} have no confirmed active status in the catalog response.</p>}
 
           <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
             <section className="min-w-0 rounded-xl border border-slate-200 bg-white">
@@ -167,7 +169,7 @@ export default function Overview({ onAdd, onGoProducts }) {
                           <p className="truncate text-sm font-semibold">{product.name || "Data not available yet."}</p>
                           <p className="truncate text-xs text-slate-500">{categories.find((item) => item.slug === product.category)?.title || product.category || "—"} · {formatNaira(product.price)}</p>
                         </div>
-                        <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${product.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{product.isActive ? "Active" : "Inactive"}</span>
+                        <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${product.isActive === true ? "bg-emerald-50 text-emerald-700" : product.isActive === false ? "bg-slate-100 text-slate-600" : "bg-amber-50 text-amber-700"}`}>{product.isActive === true ? "Active" : product.isActive === false ? "Inactive" : "Status unavailable"}</span>
                       </li>
                     )
                   })}

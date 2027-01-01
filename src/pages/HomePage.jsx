@@ -29,11 +29,7 @@ function categoryImage(category) {
 }
 
 function isAvailableProduct(product) {
-  const activeFlags = [product.isActive, product.is_active, product.active, product.available, product.isAvailable]
-  if (activeFlags.some((flag) => flag === false || String(flag).trim().toLowerCase() === "false")) return false
-  return !["inactive", "draft", "archived", "deleted", "unavailable"].includes(
-    String(product.status || "").trim().toLowerCase(),
-  )
+  return product.isActive !== false
 }
 
 function categoryProductCount(category, products) {

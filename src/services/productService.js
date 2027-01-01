@@ -4,6 +4,18 @@ import {
   normalizeCategory as normalizeCategorySlug,
 } from "../utils/storefront/categories.js"
 
+function normalizeActiveStatus(value) {
+  if (value == null) return value
+  if (typeof value === "boolean") return value
+  if (typeof value === "number") return value === 0 ? false : value === 1 ? true : null
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase()
+    if (["false", "0", "inactive", "no", ""].includes(normalized)) return false
+    if (["true", "1", "active", "yes"].includes(normalized)) return true
+  }
+  return null
+}
+
 function normalizeProduct(product) {
   const images = Array.isArray(product.images) ? product.images : []
   const imageGallery = images.map((image, index) => {
@@ -52,6 +64,7 @@ function normalizeProduct(product) {
   return {
     ...product,
     id: product.productId ?? product.id ?? product._id,
+    isActive: normalizeActiveStatus(product.isActive),
     category: categorySlug
       || (typeof product.category === "string" ? normalizeCategorySlug(product.category) : ""),
     categoryId: product.categoryId ?? categoryId,

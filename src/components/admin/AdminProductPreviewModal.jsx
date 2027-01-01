@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { FiImage, FiX } from "react-icons/fi"
 import { formatNaira } from "../../utils/admin/constants.js"
+import { hasNoActiveReturnedVariants } from "../../utils/admin/productDisplay.js"
 
 function getImages(product) {
   const rawImages = Array.isArray(product.images)
@@ -113,8 +114,8 @@ export default function AdminProductPreviewModal({ product, categoryLabel, onClo
             </h2>
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${product.isActive ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>
-              {product.isActive ? "Active" : "Inactive"}
+            <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${product.isActive === true ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : product.isActive === false ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300" : "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"}`}>
+              {product.isActive === true ? "Active" : product.isActive === false ? "Inactive" : "Status unavailable"}
             </span>
             <button
               ref={closeButtonRef}
@@ -164,6 +165,8 @@ export default function AdminProductPreviewModal({ product, categoryLabel, onClo
               )}
               {product.description && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed">{product.description}</p>}
             </div>
+
+            {hasNoActiveReturnedVariants(product) && <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-300">No active variants are listed for this product.</p>}
 
             {variants.length > 0 ? (
               <section>

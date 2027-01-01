@@ -30,6 +30,7 @@ import { getCategoryLabel, getProductPrice } from "../../utils/admin/productDisp
 import { sortProductsNewestFirst } from "../../utils/admin/productSorting.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
 import { createUniqueKeys } from "../../utils/uniqueKeys.js"
+import { useCatalogStore } from "../../store/useCatalogStore.js"
 
 const INPUT = "mt-1.5 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
 const CARD = "rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
@@ -112,7 +113,13 @@ function ProductPhoto({ src, alt = "", className = "" }) {
 }
 
 function ProductStatus({ isActive }) {
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{isActive ? "Active" : "Inactive"}</span>
+  const label = typeof isActive === "boolean" ? (isActive ? "Active" : "Inactive") : "Status unavailable"
+  const styles = isActive === true
+    ? "bg-emerald-50 text-emerald-700"
+    : isActive === false
+      ? "bg-slate-100 text-slate-600"
+      : "bg-amber-50 text-amber-700"
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${styles}`}>{label}</span>
 }
 
 function isActiveCategory(category) {
@@ -214,8 +221,9 @@ export default function ProductForm() {
   const pageCount = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
   const visibleItems = filteredItems.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
-  const activeCount = items.filter((product) => product.isActive).length
-  const inactiveCount = items.filter((product) => !product.isActive).length
+  const activeCount = items.filter((product) => product.isActive === true).length
+  const inactiveCount = items.filter((product) => product.isActive === false).length
+  const unknownStatusCount = items.length - activeCount - inactiveCount
   const categoryCount = categories.length
   const activeCategories = categories.filter(isActiveCategory)
   const brandOptions = brands.filter((brand) => toPositiveInteger(brand.backendId))
@@ -576,9 +584,21 @@ export default function ProductForm() {
   }
 
   async function finishProductUpload(targetProductId, shouldBeActive = createdIsActive) {
-    await setProductStatus(targetProductId, Boolean(shouldBeActive))
-    const refreshedProducts = await getProducts()
+    const response = await setProductStatus(targetProductId, Boolean(shouldBeActive))
+    const [refreshedProducts] = await Promise.all([
+      getProducts(),
+      useCatalogStore.getState().loadProducts(),
+    ])
     setItems(sortProductsNewestFirst(refreshedProducts))
+    const statusResult = normalizeProductStatusResponse(response, targetProductId)
+    if (statusResult.isActive !== Boolean(shouldBeActive)) {
+      throw new Error("The product status response did not match the requested status.")
+    }
+    const refreshedProduct = refreshedProducts.find((product) => getProductIdentifier(product) === statusResult.productId)
+    if (!refreshedProduct || typeof refreshedProduct.isActive !== "boolean"
+      || refreshedProduct.isActive !== statusResult.isActive) {
+      throw new Error("The refreshed catalog did not confirm the product status.")
+    }
     setPage(1)
     resetAfterSuccessfulCreate()
     showProductUploadedToast()
@@ -744,27 +764,55 @@ export default function ProductForm() {
     setStatusSubmitting(true)
     setStatusError("")
     try {
-      const response = await setProductStatus(productId, nextIsActive)
-      const result = normalizeProductStatusResponse(response, productId, nextIsActive)
-      setItems((current) => sortProductsNewestFirst(current.map((item) => (
-        getProductIdentifier(item) === result.productId
-          ? { ...item, isActive: result.isActive }
-          : item
-      ))))
-      setStatusTarget(null)
-      showProductUploadedToast(`Product ${result.isActive ? "activated" : "deactivated"}`)
-    } catch (error) {
-      if (getErrorStatus(error) === 404) {
-        try {
-          setItems(sortProductsNewestFirst(await getProducts()))
-          setPageError("Product not found. The catalog was refreshed.")
-        } catch {
-          setPageError("Product not found. The catalog could not be refreshed.")
+      let response
+      try {
+        response = await setProductStatus(productId, nextIsActive)
+      } catch (error) {
+        if (getErrorStatus(error) === 404) {
+          try {
+            setItems(sortProductsNewestFirst(await getProducts()))
+            setPageError("Product not found. The catalog was refreshed.")
+          } catch {
+            setPageError("Product not found. The catalog could not be refreshed.")
+          }
+          setStatusTarget(null)
+        } else {
+          setStatusError(getUserFriendlyError(error))
         }
-        setStatusTarget(null)
-      } else {
-        setStatusError(getUserFriendlyError(error))
+        return
       }
+
+      const [products] = await Promise.all([
+        getProducts(),
+        useCatalogStore.getState().loadProducts(),
+      ])
+      const refreshedProducts = sortProductsNewestFirst(products)
+      setItems(refreshedProducts)
+
+      let result
+      try {
+        result = normalizeProductStatusResponse(response, productId)
+      } catch {
+        setStatusTarget(null)
+        setPageError("The catalog was refreshed, but the status update could not be confirmed. Check the product status before retrying.")
+        return
+      }
+      const refreshedProduct = refreshedProducts.find((item) => getProductIdentifier(item) === result.productId)
+      if (!refreshedProduct || typeof refreshedProduct.isActive !== "boolean") {
+        setStatusTarget(null)
+        setPageError("The catalog was refreshed, but this product's status is unavailable.")
+        return
+      }
+      if (refreshedProduct.isActive !== result.isActive) {
+        setStatusTarget(null)
+        setPageError("The refreshed catalog does not match the status confirmation. Check the product status.")
+        return
+      }
+      setStatusTarget(null)
+      showProductUploadedToast(`Product ${refreshedProduct.isActive ? "activated" : "deactivated"}`)
+    } catch {
+      setStatusTarget(null)
+      setPageError("The status update was received, but the catalog could not be refreshed. Refresh and check the product status.")
     } finally {
       statusSubmittingRef.current = false
       setStatusSubmitting(false)
@@ -866,6 +914,7 @@ export default function ProductForm() {
 
       {pageError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{pageError}</p>}
       {success && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">{success}</p>}
+      {unknownStatusCount > 0 && <p role="status" className="text-xs text-amber-700">{unknownStatusCount} product{unknownStatusCount === 1 ? "" : "s"} have no confirmed active status in the catalog response.</p>}
 
       <section aria-label="Catalog summary" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[

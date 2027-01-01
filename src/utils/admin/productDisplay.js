@@ -60,3 +60,9 @@ export function getProductPrice(product) {
   }
   return "—"
 }
+
+export function hasNoActiveReturnedVariants(product) {
+  return product?.isActive === true
+    && Array.isArray(product.variants)
+    && !product.variants.some((variant) => variant?.isActive === true)
+}

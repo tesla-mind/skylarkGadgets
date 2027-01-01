@@ -5,17 +5,24 @@ import ConfirmDeleteModal from "../../components/admin/ConfirmDeleteModal.jsx"
 import AdminProductPreviewModal from "../../components/admin/AdminProductPreviewModal.jsx"
 import ProductStatusConfirmModal from "../../components/admin/ProductStatusConfirmModal.jsx"
 import { deleteProduct, getAdminUserMessage, getCategories, getProductIdentifier, getProducts, normalizeProductStatusResponse, setProductStatus } from "../../utils/admin/api.js"
-import { getCategoryLabel, getProductPrice } from "../../utils/admin/productDisplay.js"
+import { getCategoryLabel, getProductPrice, hasNoActiveReturnedVariants } from "../../utils/admin/productDisplay.js"
 import { sortProductsNewestFirst } from "../../utils/admin/productSorting.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
 import { getCategorySlug, productBelongsToCategory } from "../../utils/storefront/categories.js"
 import { createUniqueKeys } from "../../utils/uniqueKeys.js"
+import { useCatalogStore } from "../../store/useCatalogStore.js"
 
 const STATUS_FILTERS = ["All", "Active", "Inactive"]
 const MAX_IMAGES = 6
 
 function ProductState({ isActive }) {
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{isActive ? "Active" : "Inactive"}</span>
+  const label = typeof isActive === "boolean" ? (isActive ? "Active" : "Inactive") : "Status unavailable"
+  const styles = isActive === true
+    ? "bg-emerald-50 text-emerald-700"
+    : isActive === false
+      ? "bg-slate-100 text-slate-600"
+      : "bg-amber-50 text-amber-700"
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${styles}`}>{label}</span>
 }
 
 function getCategoryProductCount(category) {
@@ -128,8 +135,8 @@ export default function Products({ onAdd }) {
   const shown = useMemo(() => sortProductsNewestFirst(items).filter((product) => {
     if (!productMatchesSearch(product, searchQuery)) return false
     if (selectedCategory && !productBelongsToCategory(product, selectedCategory)) return false
-    if (statusFilter === "Active" && !product.isActive) return false
-    if (statusFilter === "Inactive" && product.isActive) return false
+    if (statusFilter === "Active" && product.isActive !== true) return false
+    if (statusFilter === "Inactive" && product.isActive !== false) return false
     return true
   }), [items, searchQuery, selectedCategory, statusFilter])
   const categoryMap = useMemo(() => {
@@ -148,6 +155,9 @@ export default function Products({ onAdd }) {
   const productKeys = createUniqueKeys(shown, (product) => (
     product.backendId || product.productId || product.id || product._id || product.key
   ), "admin-product")
+  const activeCount = items.filter((product) => product.isActive === true).length
+  const inactiveCount = items.filter((product) => product.isActive === false).length
+  const unknownStatusCount = items.length - activeCount - inactiveCount
   function openStatusConfirmation(product, nextIsActive) {
     if (statusSubmittingRef.current) return
     const productId = getProductIdentifier(product)
@@ -173,24 +183,52 @@ export default function Products({ onAdd }) {
     setStatusSubmitting(true)
     setStatusError("")
     try {
-      const response = await setProductStatus(productId, nextIsActive)
-      const result = normalizeProductStatusResponse(response, productId, nextIsActive)
-      setItems((current) => current.map((item) => (
-        getProductIdentifier(item) === result.productId
-          ? { ...item, isActive: result.isActive }
-          : item
-      )))
-      setStatusTarget(null)
-      showToast(`Product ${result.isActive ? "activated" : "deactivated"}`)
-    } catch (actionError) {
-      const message = getAdminUserMessage(actionError)
-      if (actionError.status === 404) {
-        await load()
-        setError(message)
-        setStatusTarget(null)
-      } else {
-        setStatusError(message)
+      let response
+      try {
+        response = await setProductStatus(productId, nextIsActive)
+      } catch (actionError) {
+        const message = getAdminUserMessage(actionError)
+        if (actionError.status === 404) {
+          await load()
+          setError(message)
+          setStatusTarget(null)
+        } else {
+          setStatusError(message)
+        }
+        return
       }
+
+      const [products] = await Promise.all([
+        getProducts(),
+        useCatalogStore.getState().loadProducts(),
+      ])
+      const refreshedProducts = sortProductsNewestFirst(products)
+      setItems(refreshedProducts)
+
+      let result
+      try {
+        result = normalizeProductStatusResponse(response, productId)
+      } catch {
+        setStatusTarget(null)
+        setError("The catalog was refreshed, but the status update could not be confirmed. Check the product status before retrying.")
+        return
+      }
+      const refreshedProduct = refreshedProducts.find((item) => getProductIdentifier(item) === result.productId)
+      if (!refreshedProduct || typeof refreshedProduct.isActive !== "boolean") {
+        setStatusTarget(null)
+        setError("The catalog was refreshed, but this product's status is unavailable.")
+        return
+      }
+      if (refreshedProduct.isActive !== result.isActive) {
+        setStatusTarget(null)
+        setError("The refreshed catalog does not match the status confirmation. Check the product status.")
+        return
+      }
+      setStatusTarget(null)
+      showToast(`Product ${refreshedProduct.isActive ? "activated" : "deactivated"}`)
+    } catch {
+      setStatusTarget(null)
+      setError("The status update was received, but the catalog could not be refreshed. Refresh and check the product status.")
     } finally {
       statusSubmittingRef.current = false
       setStatusSubmitting(false)
@@ -301,7 +339,7 @@ export default function Products({ onAdd }) {
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1456F0]">Catalog</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Catalog &amp; Products</h1>
-          <p className="mt-1 text-sm text-slate-500">{items.filter((product) => product.isActive).length} active products · {items.filter((product) => !product.isActive).length} inactive</p>
+          <p className="mt-1 text-sm text-slate-500">{activeCount} active products · {inactiveCount} inactive{unknownStatusCount ? ` · ${unknownStatusCount} status unavailable` : ""}</p>
         </div>
         <button type="button" onClick={onAdd} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#1456F0] px-4 text-sm font-bold text-white hover:bg-blue-700 sm:w-auto">
           <FiPlus aria-hidden /> Post Product
@@ -374,6 +412,7 @@ export default function Products({ onAdd }) {
                         <ProductImage product={product} className="h-11 w-11" />
                         <div className="min-w-0">
                           <p className="truncate font-semibold">{product.name || "Data not available yet."}</p>
+                          {hasNoActiveReturnedVariants(product) && <p className="mt-0.5 text-[11px] text-amber-700">No active variants are listed for this product.</p>}
                         </div>
                       </div>
                     </td>
@@ -410,6 +449,7 @@ export default function Products({ onAdd }) {
                     <p className="break-words text-sm font-semibold">{product.name || "Data not available yet."}</p>
                     <ProductState isActive={product.isActive} />
                   </div>
+                  {hasNoActiveReturnedVariants(product) && <p className="mt-1 text-[11px] text-amber-700">No active variants are listed for this product.</p>}
                   <p className="mt-1 text-xs text-slate-500">{getCategoryLabel(product, categoryMap) || "—"}</p>
                   <p className="mt-1 text-xs font-semibold tabular-nums">{getProductPrice(product)} <span className="font-normal text-slate-500">· {Math.min(MAX_IMAGES, product.images?.length || (product.image ? 1 : 0))} / {MAX_IMAGES} photos</span></p>
                   <div className="mt-2 flex flex-wrap gap-3">

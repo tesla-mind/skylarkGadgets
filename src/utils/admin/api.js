@@ -123,7 +123,7 @@ function adminGetLogTag(path) {
   return "[ADMIN_GET]"
 }
 
-async function request(path, config = {}) {
+async function request(path, config = {}, { includeHttpStatus = false } = {}) {
   const isLogin = path === "/auth/login"
   const token = isLogin ? null : getToken()
   if (!isLogin && !token) {
@@ -146,7 +146,9 @@ async function request(path, config = {}) {
         raw: redactDiagnosticData(response.data),
       })
     }
-    return response.data
+    return includeHttpStatus
+      ? { responseData: response.data, httpStatus: response.status }
+      : response.data
   } catch (error) {
     if (error.response?.status === 401 && !isLogin) {
       clearSession(true)
@@ -255,6 +257,7 @@ function normalizeBackendId(record, prefix) {
 }
 
 function normalizeActiveFlag(value) {
+  if (value == null) return value
   if (typeof value === "boolean") return value
   if (typeof value === "number") return value !== 0
   if (typeof value === "string") {
@@ -262,7 +265,7 @@ function normalizeActiveFlag(value) {
     if (["false", "0", "inactive", "no", ""].includes(normalized)) return false
     if (["true", "1", "active", "yes"].includes(normalized)) return true
   }
-  return Boolean(value)
+  return null
 }
 
 function normalizeProduct(product, index = 0) {
@@ -534,10 +537,31 @@ export async function createProduct(product) {
 }
 
 export async function setProductStatus(id, nextIsActive) {
-  return request(`/products/${encodeURIComponent(id)}/status`, {
-    method: "PATCH",
-    data: { isActive: nextIsActive },
-  })
+  try {
+    const response = await request(`/products/${encodeURIComponent(id)}/status`, {
+      method: "PATCH",
+      data: { isActive: nextIsActive },
+    }, { includeHttpStatus: true })
+    if (import.meta.env.DEV) {
+      console.debug("[ADMIN_PRODUCT_STATUS]", {
+        productId: String(id),
+        requestedIsActive: nextIsActive,
+        httpStatus: response.httpStatus,
+        returnedIsActive: readConfirmedProductStatus(response.responseData),
+      })
+    }
+    return response
+  } catch (error) {
+    if (import.meta.env.DEV) {
+      console.debug("[ADMIN_PRODUCT_STATUS]", {
+        productId: String(id),
+        requestedIsActive: nextIsActive,
+        httpStatus: error?.status ?? error?.cause?.response?.status ?? null,
+        returnedIsActive: null,
+      })
+    }
+    throw error
+  }
 }
 
 export async function setVariantStatus(productId, variantId, isActive) {
@@ -561,24 +585,37 @@ export async function setCollectionStatus(collectionId, isActive) {
   })
 }
 
-export function normalizeProductStatusResponse(response, fallbackProductId, fallbackIsActive) {
-  const data = unwrapResponseData(response)
+function getStatusResponseData(response) {
+  return response
+    && typeof response === "object"
+    && Object.prototype.hasOwnProperty.call(response, "responseData")
+    ? response.responseData
+    : response
+}
+
+function readConfirmedProductStatus(response) {
+  const data = unwrapResponseData(getStatusResponseData(response))
   const product = data?.product
-    ?? data?.updatedProduct
-    ?? data?.adminProduct
-    ?? data?.updatedAdminProduct
-    ?? null
+  if (typeof data?.isActive === "boolean") return data.isActive
+  return typeof product?.isActive === "boolean" ? product.isActive : null
+}
+
+export function normalizeProductStatusResponse(response, fallbackProductId) {
+  const responseData = getStatusResponseData(response)
+  const data = unwrapResponseData(responseData)
+  const product = data?.product ?? null
   const productId = data?.productId
     ?? product?.productId
     ?? product?.id
     ?? product?._id
     ?? fallbackProductId
-  const isActive = typeof data?.isActive === "boolean"
-    ? data.isActive
-    : typeof product?.isActive === "boolean"
-      ? product.isActive
-      : Boolean(fallbackIsActive)
-  return { productId: String(productId), isActive, product }
+  const isActive = readConfirmedProductStatus(responseData)
+  if (typeof isActive !== "boolean") {
+    const error = new Error("The product status response did not confirm the saved status.")
+    error.code = "UNCONFIRMED_PRODUCT_STATUS"
+    throw error
+  }
+  return { productId: String(productId), isActive, product, httpStatus: response?.httpStatus }
 }
 
 export function getProductIdentifier(product) {
