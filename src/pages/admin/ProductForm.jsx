@@ -23,7 +23,7 @@ import {
   getAdminUserMessage,
 } from "../../utils/admin/api.js"
 import { formatNaira } from "../../utils/admin/constants.js"
-import { getCategoryLabel, getProductCondition, getProductPrice } from "../../utils/admin/productDisplay.js"
+import { getCategoryLabel, getProductPrice } from "../../utils/admin/productDisplay.js"
 import { sortProductsNewestFirst } from "../../utils/admin/productSorting.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
 import { createUniqueKeys } from "../../utils/uniqueKeys.js"
@@ -1118,9 +1118,9 @@ export default function ProductForm() {
             ) : (
               <>
                 <div className="mt-4 hidden overflow-x-auto lg:block">
-                  <table className="w-full min-w-[720px] text-left text-sm">
+                  <table className="w-full min-w-[650px] text-left text-sm">
                     <thead className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
-                      <tr><th className="py-3 pr-3">Product</th><th className="px-3 py-3">Category</th><th className="px-3 py-3">Condition</th><th className="px-3 py-3">Price</th><th className="px-3 py-3">Photos</th><th className="px-3 py-3">Status</th><th className="px-3 py-3 text-right">Actions</th></tr>
+                      <tr><th className="py-3 pr-3">Product</th><th className="px-3 py-3">Category</th><th className="px-3 py-3">Price</th><th className="px-3 py-3">Photos</th><th className="px-3 py-3">Status</th><th className="px-3 py-3 text-right">Actions</th></tr>
                     </thead>
                     <tbody>
                       {visibleItems.map((product, index) => (
@@ -1132,7 +1132,6 @@ export default function ProductForm() {
                             </div>
                           </td>
                           <td className="px-3 py-3 text-slate-600">{getCategoryLabel(product, categoryMap) || "—"}</td>
-                          <td className="px-3 py-3 text-slate-600">{getProductCondition(product) || "—"}</td>
                           <td className="px-3 py-3 font-semibold tabular-nums">{getProductPrice(product)}</td>
                           <td className="px-3 py-3 text-slate-600">{Math.min(MAX_IMAGES, product.images?.length || (product.image ? 1 : 0))} / {MAX_IMAGES}</td>
                           <td className="px-3 py-3"><ProductStatus isActive={product.isActive} /></td>
@@ -1153,7 +1152,7 @@ export default function ProductForm() {
                       <ProductPhoto src={product.images?.[0] || product.image || product.imageUrl} alt="" className="h-14 w-14 shrink-0 rounded-md border border-slate-200" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2"><p className="break-words text-sm font-semibold">{product.name || "Data not available yet."}</p><ProductStatus isActive={product.isActive} /></div>
-                        <p className="mt-1 truncate text-xs text-slate-500">{getCategoryLabel(product, categoryMap) || "—"} · {getProductCondition(product) || "—"} · {getProductPrice(product)}</p>
+                        <p className="mt-1 truncate text-xs text-slate-500">{getCategoryLabel(product, categoryMap) || "—"} · {getProductPrice(product)}</p>
                         <div className="mt-2 flex flex-wrap gap-3">
                           <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? `Complete required fields and add 1–${MAX_IMAGES} photos before activating.` : undefined} onClick={() => toggleProduct(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
                           <button type="button" disabled={!product.backendId || deletingIds.has(String(product.backendId))} onClick={() => openDeleteModal(product)} className="text-xs font-semibold text-rose-600 disabled:cursor-not-allowed disabled:opacity-50">Delete</button>

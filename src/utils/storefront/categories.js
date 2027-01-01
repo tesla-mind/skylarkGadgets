@@ -1,12 +1,35 @@
-export function normalizeCategory(value) {
-  return String(value || "")
+export function normalizeSlug(value) {
+  if (value == null) return ""
+  return String(value)
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
     .trim()
-    .replace(/\s+/g, " ")
-    .replace(/\s+/g, "-")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+}
+
+export function normalizeCategory(value) {
+  return normalizeSlug(value)
+}
+
+const EXCLUDED_CATEGORY_NAMES = new Set(["postman demo category updated"])
+
+export function filterVisibleCategories(categories) {
+  if (!Array.isArray(categories)) return []
+  return categories.filter((category) => {
+    const name = typeof category === "string"
+      ? category
+      : [category?.name, category?.title, category?.label]
+        .find((value) => value != null && String(value).trim() !== "") || ""
+    return !EXCLUDED_CATEGORY_NAMES.has(String(name).trim().toLowerCase())
+  })
+}
+
+export function getCategorySlug(category) {
+  if (!category || typeof category !== "object") return normalizeSlug(category)
+  return normalizeSlug(category.slug || category.name || category.title || "")
 }
 
 function asReferences(value) {
@@ -15,7 +38,7 @@ function asReferences(value) {
 
 function referenceIds(reference) {
   if (!reference || typeof reference !== "object") {
-    return reference == null || String(reference).trim() === "" ? [] : [String(reference)]
+    return reference == null || String(reference).trim() === "" ? [] : [String(reference).trim()]
   }
   return [
     reference.categoryId,
@@ -25,25 +48,23 @@ function referenceIds(reference) {
     reference._id,
   ]
     .filter((id) => id != null && String(id).trim() !== "")
-    .map(String)
+    .map((id) => String(id).trim())
+}
+
+function referenceSlugs(reference) {
+  return reference && typeof reference === "object"
+    ? [reference.slug, reference.categorySlug, reference.category_slug]
+    : [reference]
 }
 
 function referenceNames(reference) {
-  const values = reference && typeof reference === "object"
-    ? [
-      reference.name,
-      reference.title,
-      reference.slug,
-      reference.categoryName,
-      reference.category_name,
-      reference.categorySlug,
-      reference.category_slug,
-    ]
+  return reference && typeof reference === "object"
+    ? [reference.name, reference.title, reference.categoryName, reference.category_name]
     : [reference]
-  return values
-    .filter((value) => typeof value === "string" && value.trim())
-    .map(normalizeCategory)
-    .filter(Boolean)
+}
+
+function normalizedValues(values) {
+  return values.map(normalizeSlug).filter(Boolean)
 }
 
 export function productBelongsToCategory(product, category) {
@@ -53,15 +74,37 @@ export function productBelongsToCategory(product, category) {
     ...asReferences(product.categoryIds),
     product.categoryId,
     product.category_id,
-    product.categoryName,
-    product.category_name,
-    product.categorySlug,
-    product.category_slug,
   ]
   const categoryIds = new Set(referenceIds(category))
-  const categoryNames = new Set(referenceNames(category))
-  return productReferences.some((reference) => (
-    referenceIds(reference).some((id) => categoryIds.has(id))
-    || referenceNames(reference).some((name) => categoryNames.has(name))
-  ))
+  if (productReferences.some((reference) => referenceIds(reference).some((id) => categoryIds.has(id)))) {
+    return true
+  }
+
+  const categorySlug = getCategorySlug(category)
+  const productSlugs = normalizedValues([
+    product.categorySlug,
+    product.category_slug,
+    ...asReferences(product.categories).flatMap(referenceSlugs),
+    ...asReferences(product.category).flatMap((reference) => [
+      ...referenceSlugs(reference),
+      ...referenceNames(reference),
+    ]),
+    product.categoryName,
+    product.category_name,
+  ])
+  if (categorySlug && productSlugs.includes(categorySlug)) return true
+
+  const categoryNames = new Set(normalizedValues([
+    category?.name,
+    category?.title,
+    category?.categoryName,
+    category?.category_name,
+  ]))
+  const productNames = normalizedValues([
+    product.categoryName,
+    product.category_name,
+    ...asReferences(product.categories).flatMap(referenceNames),
+    ...asReferences(product.category).flatMap(referenceNames),
+  ])
+  return productNames.some((name) => categoryNames.has(name))
 }

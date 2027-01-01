@@ -1,5 +1,8 @@
 import { apiClient } from "./apiClient.js"
-import { normalizeCategory as normalizeCategorySlug } from "../utils/storefront/categories.js"
+import {
+  filterVisibleCategories,
+  normalizeCategory as normalizeCategorySlug,
+} from "../utils/storefront/categories.js"
 
 function normalizeProduct(product) {
   const images = Array.isArray(product.images) ? product.images : []
@@ -42,12 +45,6 @@ function normalizeProduct(product) {
     || (categoryId == null ? "" : String(categoryId))
   const variants = Array.isArray(product.variants) ? product.variants : []
   const firstVariant = variants.find((variant) => variant?.price != null) || variants[0]
-  const variantAttributes = firstVariant?.attributes
-  const conditionAttribute = Array.isArray(variantAttributes)
-    ? variantAttributes.find((attribute) => /condition|grade/i.test(String(attribute?.name || attribute?.key || "")))
-    : variantAttributes && typeof variantAttributes === "object"
-      ? Object.entries(variantAttributes).find(([key]) => /condition|grade/i.test(key))?.[1]
-      : ""
   const categoryTitle = categories
     .map((item) => item?.title || item?.name || item?.slug)
     .filter(Boolean)
@@ -60,11 +57,6 @@ function normalizeProduct(product) {
     categoryId: product.categoryId ?? categoryId,
     categoryTitle: product.categoryTitle || category?.title || category?.name || categoryTitle,
     price: product.price ?? firstVariant?.price,
-    condition: product.condition || product.productCondition || firstVariant?.condition
-      || (typeof conditionAttribute === "object"
-        ? conditionAttribute?.value || conditionAttribute?.customValue || conditionAttribute?.label
-        : conditionAttribute)
-      || "",
     imageGallery,
     imageUrl: primaryImage?.imageUrl || standalonePrimaryUrl || fallbackImage,
   }
@@ -122,6 +114,6 @@ export const productService = {
   async getCategories() {
     const { data } = await apiClient.get("/categories")
     console.log("[CATEGORIES]", data)
-    return asList(data, normalizeCategoryRecord)
+    return filterVisibleCategories(asList(data, normalizeCategoryRecord))
   },
 }

@@ -29,7 +29,6 @@ function buildMessage(lines, subtotal, customer = {}) {
     ...lines.flatMap((line, index) => [
       `${index + 1}. ${line.name} × ${line.quantity} — ${line.price == null ? "Ask price on WhatsApp" : formatNaira(line.price * line.quantity)}`,
       ...(line.price == null ? [] : [`  Unit price: ${formatNaira(line.price)}`]),
-      ...(line.condition ? [`  Condition: ${line.condition}`] : []),
       ...(line.variant ? [`  Variant: ${line.variant}`] : []),
       ...(line.productUrl ? [`  Product: ${line.productUrl}`] : []),
       ...(line.imageUrl ? [`  Image: ${line.imageUrl}`] : []),
@@ -61,7 +60,6 @@ export function buildWhatsAppOrderUrl({ items, customer } = {}) {
       name: product.name || item.name || "Product",
       price: variant?.price ?? product.price ?? item.price,
       quantity: Number(item.quantity || item.qty || 1),
-      condition: product.condition,
       variant: getVariantLabel(variant),
       productUrl: getProductUrl(product),
       imageUrl: getProductImageUrl(product),
@@ -87,7 +85,6 @@ export function buildSingleProductOrderUrl(product, quantity = 1) {
     "Hello SkyLarksPlace, I'd like to order:",
     `Product: ${product.name || "Product"}`,
     `Category: ${category}`,
-    ...(product.condition ? [`Condition: ${product.condition}`] : []),
     ...(variantLabel ? [`Variant: ${variantLabel}`] : []),
     `Quantity: ${count}`,
     `Unit price: ${formatNaira(price)}`,

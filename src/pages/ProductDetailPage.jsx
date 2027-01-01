@@ -126,7 +126,6 @@ export default function ProductDetailPage() {
         <h1 className="mt-3 text-3xl font-semibold leading-tight tracking-[-0.025em] sm:text-4xl">{product.name || "Product name unavailable"}</h1>
         <p className={`mt-4 font-semibold ${(selectedVariant?.price ?? product.price) == null ? "text-sm" : "text-2xl tabular-nums"}`}>{formatNaira(selectedVariant?.price ?? product.price)}</p>
         <p className="mt-4 flex items-center gap-2 text-sm font-normal leading-relaxed text-emerald-700"><FiCheck aria-hidden />Genuine product, carefully selected.</p>
-        {product.condition && <p className="mt-3 text-sm text-slate-600">Condition: {product.condition}</p>}
         {product.description && <section className="mt-6"><h2 className="text-sm font-semibold">About this product</h2><p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">{product.description}</p></section>}
         {variants.length > 1 && <label className="mt-6 block text-sm font-semibold">Choose an option
           <select value={selectedVariantKey} onChange={(event) => setVariantSelection({ productId: product.id, key: event.target.value })} className="mt-2 h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal">

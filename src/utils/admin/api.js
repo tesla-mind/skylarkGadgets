@@ -1,5 +1,6 @@
 import axios from "axios"
 import { ADMIN_EXPIRY_KEY, ADMIN_TOKEN_KEY, apiClient } from "../../services/apiClient.js"
+import { filterVisibleCategories, normalizeSlug } from "../storefront/categories.js"
 
 let onSessionInvalidated = () => {}
 let expiryTimer = null
@@ -230,7 +231,8 @@ function asList(data) {
 
 function backendIdValue(record, prefix) {
   const field = `${prefix}Id`
-  return [record?.[field], record?.id, record?._id]
+  const snakeCaseField = `${prefix}_id`
+  return [record?.[field], record?.[snakeCaseField], record?.id, record?._id]
     .find((value) => value != null && String(value).trim() !== "")
 }
 
@@ -244,16 +246,30 @@ function normalizeProduct(product, index = 0) {
   const categoryRecord = product.category && typeof product.category === "object"
     ? product.category
     : null
-  const categoryId = backendIdValue(categoryRecord, "category") ?? product.categoryId
+  const categoryId = backendIdValue(categoryRecord, "category") ?? product.categoryId ?? product.category_id
   const images = Array.isArray(product.images)
-    ? product.images.map((image) => typeof image === "string"
-      ? image
-      : image.url || image.secureUrl || image.secure_url || image.imageUrl || "")
-      .filter(Boolean)
+    ? product.images.map((image, imageIndex) => {
+      if (typeof image === "string") {
+        return { url: image, isPrimary: imageIndex === 0, sortOrder: imageIndex }
+      }
+      return {
+        url: image?.url || image?.secureUrl || image?.secure_url || image?.imageUrl || "",
+        isPrimary: image?.isPrimary === true || image?.is_primary === true,
+        sortOrder: Number(image?.sortOrder ?? image?.sort_order ?? imageIndex),
+      }
+    })
+      .filter((image) => image.url)
+      .sort((left, right) => Number(right.isPrimary) - Number(left.isPrimary)
+        || left.sortOrder - right.sortOrder)
+      .map((image) => image.url)
     : []
+  const categoryName = categoryRecord?.name || categoryRecord?.title || categoryRecord?.label
   const category = categoryRecord
-    ? categoryRecord.slug || categoryRecord.categoryId || categoryRecord.id || categoryRecord._id || ""
-    : product.category || ""
+    ? normalizeSlug(categoryRecord.slug || categoryName)
+      || (categoryId == null ? "" : String(categoryId))
+    : typeof product.category === "string"
+      ? normalizeSlug(product.category)
+      : product.category || ""
   const key = id ? `product-id-${encodeURIComponent(id)}` : `product-index-${index}`
   return {
     ...product,
@@ -291,7 +307,6 @@ function normalizeProducts(data) {
       const fallbackIdentity = [
         product.slug || name,
         category,
-        product.condition || "",
         product.price ?? "",
       ].join("|").toLocaleLowerCase()
       if (seenFallbacks.has(fallbackIdentity)) {
@@ -318,7 +333,9 @@ function normalizeReferences(data, prefix) {
 
     const backendId = normalizeBackendId(record, prefix)
     const backendIdValueForWrite = backendId ? backendIdValue(record, prefix) : null
-    const slug = String(record.slug || "").trim()
+    const slug = prefix === "category"
+      ? normalizeSlug(record.slug || record.name || record.title || "")
+      : String(record.slug || "").trim()
     const label = String(record.title || record.name || record.label || "").trim()
     const fallbackIdentity = (slug || label).toLocaleLowerCase()
     if (!backendId && !fallbackIdentity) {
@@ -375,7 +392,7 @@ export async function getProducts() {
 }
 
 export async function getCategories() {
-  return normalizeReferences(await request("/admin/categories"), "category")
+  return filterVisibleCategories(normalizeReferences(await request("/admin/categories"), "category"))
 }
 
 export async function getBrands() {

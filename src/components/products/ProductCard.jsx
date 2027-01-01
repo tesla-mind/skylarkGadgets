@@ -13,7 +13,7 @@ export default function ProductCard({ product, variant = "light" }) {
   const brandName = typeof product.brand === "object"
     ? product.brand?.name || product.brand?.title || ""
     : product.brand || ""
-  const metadata = [brandName, categoryTitle, product.condition].filter(Boolean).join(" · ")
+  const metadata = [brandName, categoryTitle].filter(Boolean).join(" · ")
   const price = product.price ?? product.variants?.[0]?.price
   const productId = product.productId ?? product.id ?? product._id
   const productUrl = productId == null || String(productId).trim() === ""

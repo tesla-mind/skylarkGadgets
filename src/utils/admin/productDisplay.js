@@ -43,39 +43,6 @@ export function getCategoryLabel(product, categoryMap) {
   return typeof product.category === "string" ? product.category : ""
 }
 
-function conditionFromAttributes(attributes) {
-  const entries = Array.isArray(attributes)
-    ? attributes.map((attribute) => [
-      attribute?.name
-        || attribute?.attributeName
-        || attribute?.attribute?.name
-        || attribute?.attribute?.attributeName
-        || attribute?.key
-        || attribute?.slug
-        || "",
-      attribute?.value
-        ?? attribute?.attributeValue
-        ?? attribute?.customValue
-        ?? attribute?.option?.value
-        ?? attribute?.option?.name
-        ?? attribute?.optionValue,
-    ])
-    : Object.entries(attributes || {})
-  const value = entries.find(([key]) => /condition|grade/i.test(String(key)))?.[1]
-  return displayValue(value)
-}
-
-export function getProductCondition(product) {
-  const variants = Array.isArray(product.variants) ? product.variants : []
-  const values = [
-    product.condition,
-    product.productCondition,
-    ...variants.map((variant) => variant?.condition),
-    ...variants.map((variant) => conditionFromAttributes(variant?.attributes)),
-  ]
-  return values.map(displayValue).find(Boolean) || ""
-}
-
 function numericPrice(value) {
   if (value == null || value === "") return null
   const parsed = Number(value)
