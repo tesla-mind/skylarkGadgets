@@ -16,10 +16,10 @@ function readStoredThemeMode() {
     const legacyMode = window.localStorage.getItem(LEGACY_THEME_STORAGE_KEY)
     if (legacyMode === "light" || legacyMode === "dark") return legacyMode
   } catch {
-    return "system"
+    return "light"
   }
 
-  return "system"
+  return "light"
 }
 
 function getSystemTheme() {
@@ -81,7 +81,7 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     const handleStorage = (event) => {
       if (event.key !== THEME_STORAGE_KEY && event.key !== null) return
-      setThemeModeState(isThemeMode(event.newValue) ? event.newValue : "system")
+      setThemeModeState(isThemeMode(event.newValue) ? event.newValue : "light")
     }
 
     window.addEventListener("storage", handleStorage)
