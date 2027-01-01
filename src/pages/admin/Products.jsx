@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useOutletContext } from "react-router-dom"
 import { FiPlus, FiSearch } from "react-icons/fi"
-import { getCategories, getProducts, setProductStatus } from "../../utils/admin/api.js"
+import ConfirmDeleteModal from "../../components/admin/ConfirmDeleteModal.jsx"
+import { deleteProduct, getCategories, getProducts, setProductStatus } from "../../utils/admin/api.js"
 import { getCategoryLabel, getProductCondition, getProductPrice } from "../../utils/admin/productDisplay.js"
 import { sortProductsNewestFirst } from "../../utils/admin/productSorting.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
@@ -40,6 +41,12 @@ export default function Products({ onAdd }) {
   const [error, setError] = useState("")
   const [categoryFilter, setCategoryFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState("All")
+  const [deletingIds, setDeletingIds] = useState(() => new Set())
+  const deletingIdsRef = useRef(new Set())
+  const [targetProduct, setTargetProduct] = useState(null)
+  const [deleteError, setDeleteError] = useState("")
+  const [toast, setToast] = useState("")
+  const toastTimerRef = useRef(null)
 
   const load = useCallback(async () => {
     try {
@@ -47,11 +54,17 @@ export default function Products({ onAdd }) {
       setItems(sortProductsNewestFirst(products))
       setCategories(availableCategories)
       setError("")
+      return true
     } catch (loadError) {
       setError(loadError.message || "Could not load products.")
+      return false
     } finally {
       setLoading(false)
     }
+  }, [])
+
+  useEffect(() => () => {
+    if (toastTimerRef.current !== null) clearTimeout(toastTimerRef.current)
   }, [])
 
   useEffect(() => {
@@ -105,8 +118,81 @@ export default function Products({ onAdd }) {
     }
   }
 
+  function showToast(message) {
+    if (toastTimerRef.current !== null) clearTimeout(toastTimerRef.current)
+    setToast(message)
+    toastTimerRef.current = setTimeout(() => {
+      setToast("")
+      toastTimerRef.current = null
+    }, 3500)
+  }
+
+  function openDeleteModal(product) {
+    const productId = String(product.backendId || "")
+    if (!productId || deletingIdsRef.current.has(productId)) return
+    setDeleteError("")
+    setTargetProduct(product)
+  }
+
+  function closeDeleteModal() {
+    const productId = String(targetProduct?.backendId || "")
+    if (productId && deletingIdsRef.current.has(productId)) return
+    setTargetProduct(null)
+    setDeleteError("")
+  }
+
+  async function confirmDelete() {
+    if (!targetProduct) return
+    const productId = String(targetProduct.backendId || "")
+    if (!productId || deletingIdsRef.current.has(productId)) return
+    deletingIdsRef.current.add(productId)
+    setDeletingIds((current) => new Set(current).add(productId))
+    setError("")
+    try {
+      await deleteProduct(productId)
+      setItems((current) => current.filter((item) => String(item.backendId) !== productId))
+      setTargetProduct(null)
+      setDeleteError("")
+      showToast("Product deleted")
+    } catch (deleteError) {
+      if (deleteError.status === 404) {
+        const refreshed = await load()
+        setItems((current) => current.filter((item) => String(item.backendId) !== productId))
+        setError(refreshed
+          ? "Product not found. The catalog was refreshed."
+          : "Product not found. The local row was removed, but the catalog could not be refreshed.")
+        setTargetProduct(null)
+        setDeleteError("")
+        showToast("Product removed from catalog")
+      } else {
+        setDeleteError(deleteError.message || "Could not delete product.")
+      }
+    } finally {
+      deletingIdsRef.current.delete(productId)
+      setDeletingIds((current) => {
+        const next = new Set(current)
+        next.delete(productId)
+        return next
+      })
+    }
+  }
+
   return (
     <div className="space-y-5">
+      {toast && (
+        <div role="status" aria-live="polite" className="fixed right-4 top-4 z-50 rounded-lg bg-emerald-700 px-4 py-3 text-sm font-semibold text-white shadow-lg">
+          {toast}
+        </div>
+      )}
+      {targetProduct && (
+        <ConfirmDeleteModal
+          product={targetProduct}
+          isDeleting={deletingIds.has(String(targetProduct.backendId))}
+          error={deleteError}
+          onCancel={closeDeleteModal}
+          onConfirm={confirmDelete}
+        />
+      )}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1456F0]">Catalog</p>
@@ -179,7 +265,7 @@ export default function Products({ onAdd }) {
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
                         <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? `Complete required fields and add 1–${MAX_IMAGES} photos before activating.` : undefined} onClick={() => toggle(product)} className="min-h-9 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
-                        <button type="button" disabled title="Product deletion is not available in this dashboard." className="min-h-9 cursor-not-allowed rounded-md px-2 text-xs font-semibold text-rose-600 opacity-50">Delete</button>
+                        <button type="button" disabled={!product.backendId || deletingIds.has(String(product.backendId))} onClick={() => openDeleteModal(product)} className="min-h-9 rounded-md px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50">Delete</button>
                       </div>
                     </td>
                   </tr>
@@ -200,7 +286,7 @@ export default function Products({ onAdd }) {
                   <p className="mt-1 text-xs font-semibold tabular-nums">{getProductPrice(product)} <span className="font-normal text-slate-500">· {Math.min(MAX_IMAGES, product.images?.length || (product.image ? 1 : 0))} / {MAX_IMAGES} photos</span></p>
                   <div className="mt-2 flex flex-wrap gap-3">
                     <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? `Complete required fields and add 1–${MAX_IMAGES} photos before activating.` : undefined} onClick={() => toggle(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
-                    <button type="button" disabled title="Product deletion is not available in this dashboard." className="cursor-not-allowed text-xs font-semibold text-rose-600 opacity-50">Delete</button>
+                    <button type="button" disabled={!product.backendId || deletingIds.has(String(product.backendId))} onClick={() => openDeleteModal(product)} className="text-xs font-semibold text-rose-600 disabled:cursor-not-allowed disabled:opacity-50">Delete</button>
                   </div>
                 </div>
               </article>

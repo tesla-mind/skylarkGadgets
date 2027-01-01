@@ -9,12 +9,14 @@ import {
   FiUpload,
   FiX,
 } from "react-icons/fi"
+import ConfirmDeleteModal from "../../components/admin/ConfirmDeleteModal.jsx"
 import {
   getAttributes,
   getBrands,
   getCategories,
   getProducts,
   createProduct,
+  deleteProduct,
   setProductStatus,
   authorizeProductImages,
   uploadAuthorizedProductImage,
@@ -127,6 +129,11 @@ export default function ProductForm() {
   const [busy, setBusy] = useState(false)
   const [success, setSuccess] = useState("")
   const [uploadToastVisible, setUploadToastVisible] = useState(false)
+  const [uploadToastMessage, setUploadToastMessage] = useState("Product uploaded")
+  const [deletingIds, setDeletingIds] = useState(() => new Set())
+  const deletingIdsRef = useRef(new Set())
+  const [targetProduct, setTargetProduct] = useState(null)
+  const [deleteError, setDeleteError] = useState("")
   const [selectedImage, setSelectedImage] = useState(0)
   const [page, setPage] = useState(1)
   const [createdProductId, setCreatedProductId] = useState("")
@@ -192,6 +199,11 @@ export default function ProductForm() {
   const visibleItemKeys = createUniqueKeys(visibleItems, (product) => (
     product.backendId || product.productId || product.id || product._id || product.key
   ), "product-form-item")
+  useEffect(() => {
+    const matchingCount = items.filter((product) => productMatchesSearch(product, searchQuery)).length
+    const updatedPageCount = Math.max(1, Math.ceil(matchingCount / PAGE_SIZE))
+    setPage((current) => Math.min(current, updatedPageCount))
+  }, [items, searchQuery])
   const selectedPhoto = form.images[selectedImage] || ""
   const priceError = form.variants.some((variant) =>
     variant.price.trim() === "" || !Number.isFinite(Number(variant.price)) || Number(variant.price) < 0)
@@ -436,8 +448,9 @@ export default function ProductForm() {
     setSelectedImage(0)
   }
 
-  function showProductUploadedToast() {
+  function showProductUploadedToast(message = "Product uploaded") {
     if (uploadToastTimerRef.current !== null) clearTimeout(uploadToastTimerRef.current)
+    setUploadToastMessage(message)
     setUploadToastVisible(true)
     uploadToastTimerRef.current = setTimeout(() => {
       setUploadToastVisible(false)
@@ -630,6 +643,60 @@ export default function ProductForm() {
     }
   }
 
+  function openDeleteModal(product) {
+    const productId = String(product.backendId || "")
+    if (!productId || deletingIdsRef.current.has(productId)) return
+    setDeleteError("")
+    setTargetProduct(product)
+  }
+
+  function closeDeleteModal() {
+    const productId = String(targetProduct?.backendId || "")
+    if (productId && deletingIdsRef.current.has(productId)) return
+    setTargetProduct(null)
+    setDeleteError("")
+  }
+
+  async function confirmDelete() {
+    if (!targetProduct) return
+    const productId = String(targetProduct.backendId || "")
+    if (!productId || deletingIdsRef.current.has(productId)) return
+    deletingIdsRef.current.add(productId)
+    setDeletingIds((current) => new Set(current).add(productId))
+    setPageError("")
+    try {
+      await deleteProduct(productId)
+      setItems((current) => current.filter((item) => String(item.backendId) !== productId))
+      setTargetProduct(null)
+      setDeleteError("")
+      showProductUploadedToast("Product deleted")
+    } catch (deleteError) {
+      if (deleteError.status === 404) {
+        try {
+          const refreshedProducts = await getProducts()
+          setItems(sortProductsNewestFirst(refreshedProducts)
+            .filter((item) => String(item.backendId) !== productId))
+          setPageError("Product not found. The catalog was refreshed.")
+        } catch (refreshError) {
+          setItems((current) => current.filter((item) => String(item.backendId) !== productId))
+          setPageError(`Product not found. The local row was removed, but the catalog could not be refreshed: ${refreshError.message || "Request failed."}`)
+        }
+        setTargetProduct(null)
+        setDeleteError("")
+        showProductUploadedToast("Product removed from catalog")
+      } else {
+        setDeleteError(deleteError.message || "Could not delete product.")
+      }
+    } finally {
+      deletingIdsRef.current.delete(productId)
+      setDeletingIds((current) => {
+        const next = new Set(current)
+        next.delete(productId)
+        return next
+      })
+    }
+  }
+
   if (loading) return <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">Loading catalog…</p>
   console.log("[AdminProductForm CatalogList]", visibleItems)
 
@@ -637,11 +704,20 @@ export default function ProductForm() {
     <div className="space-y-5">
       {uploadToastVisible && (
         <div role="status" aria-live="polite" className="fixed right-4 top-4 z-50 flex items-center gap-4 rounded-lg bg-emerald-700 px-4 py-3 text-sm font-semibold text-white shadow-lg">
-          <span>Product uploaded</span>
+          <span>{uploadToastMessage}</span>
           <button type="button" aria-label="Close notification" onClick={dismissProductUploadedToast} className="grid h-6 w-6 place-items-center rounded hover:bg-white/15">
             <FiX aria-hidden />
           </button>
         </div>
+      )}
+      {targetProduct && (
+        <ConfirmDeleteModal
+          product={targetProduct}
+          isDeleting={deletingIds.has(String(targetProduct.backendId))}
+          error={deleteError}
+          onCancel={closeDeleteModal}
+          onConfirm={confirmDelete}
+        />
       )}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -949,7 +1025,7 @@ export default function ProductForm() {
                           <td className="px-3 py-3">
                             <div className="flex justify-end gap-1">
                               <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–6 photos before activating." : undefined} onClick={() => toggleProduct(product)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
-                              <button type="button" disabled title="Product deletion is not available in this dashboard." className="min-h-8 cursor-not-allowed rounded-md px-2 text-xs font-semibold text-rose-600 opacity-50">Delete</button>
+                              <button type="button" disabled={!product.backendId || deletingIds.has(String(product.backendId))} onClick={() => openDeleteModal(product)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-rose-600 disabled:cursor-not-allowed disabled:opacity-50">Delete</button>
                             </div>
                           </td>
                         </tr>
@@ -966,7 +1042,7 @@ export default function ProductForm() {
                         <p className="mt-1 truncate text-xs text-slate-500">{getCategoryLabel(product, categoryMap) || "—"} · {getProductCondition(product) || "—"} · {getProductPrice(product)}</p>
                         <div className="mt-2 flex flex-wrap gap-3">
                           <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? `Complete required fields and add 1–${MAX_IMAGES} photos before activating.` : undefined} onClick={() => toggleProduct(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
-                          <button type="button" disabled title="Product deletion is not available in this dashboard." className="cursor-not-allowed text-xs font-semibold text-rose-600 opacity-50">Delete</button>
+                          <button type="button" disabled={!product.backendId || deletingIds.has(String(product.backendId))} onClick={() => openDeleteModal(product)} className="text-xs font-semibold text-rose-600 disabled:cursor-not-allowed disabled:opacity-50">Delete</button>
                         </div>
                       </div>
                     </article>

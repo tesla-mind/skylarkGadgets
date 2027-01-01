@@ -498,6 +498,32 @@ export async function setProductStatus(id, isActive) {
   })
 }
 
+export async function deleteProduct(productId) {
+  const parsedProductId = Number(productId)
+  if (!Number.isSafeInteger(parsedProductId) || parsedProductId <= 0) {
+    throw new Error("Product ID must be a positive integer.")
+  }
+
+  try {
+    const response = await request(`/products/${parsedProductId}`, { method: "DELETE" })
+    const data = unwrapResponseData(response)
+    return { productId: data?.productId ?? parsedProductId }
+  } catch (error) {
+    const status = error.status ?? error.cause?.response?.status
+    const messages = {
+      401: "Session expired. Please sign in again.",
+      403: "Deleting products requires an OWNER or STAFF account.",
+      404: "Product not found.",
+      400: "The product could not be deleted because the request was invalid.",
+      500: "The server could not delete this product. Please try again later.",
+    }
+    if (!messages[status]) throw error
+    const deleteError = new Error(messages[status], { cause: error })
+    deleteError.status = status
+    throw deleteError
+  }
+}
+
 export async function authorizeProductImages(productId, items = []) {
   if (!productId) throw new Error("Create the product before authorizing image uploads.")
   if (!Array.isArray(items) || items.length < 1 || items.length > 6) {
