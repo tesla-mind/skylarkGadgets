@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useOutletContext } from "react-router-dom"
-import { FiPlus, FiSearch } from "react-icons/fi"
+import { FiPlus } from "react-icons/fi"
 import ConfirmDeleteModal from "../../components/admin/ConfirmDeleteModal.jsx"
 import AdminProductPreviewModal from "../../components/admin/AdminProductPreviewModal.jsx"
 import { deleteProduct, getAdminUserMessage, getCategories, getProducts, setProductStatus } from "../../utils/admin/api.js"
@@ -57,7 +57,6 @@ function ProductImage({ product, className }) {
 export default function Products({ onAdd }) {
   const context = useOutletContext() || {}
   const searchQuery = context.searchQuery || ""
-  const setSearchQuery = context.setSearchQuery || (() => {})
   const [items, setItems] = useState([])
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
@@ -263,12 +262,7 @@ export default function Products({ onAdd }) {
       {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
 
       <section className="rounded-xl border border-slate-200 bg-white p-4">
-        <label className="relative block lg:hidden">
-          <span className="sr-only">Search catalog</span>
-          <FiSearch aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search products or category..." className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30" />
-        </label>
-        <div className="mt-1 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {categoryOptions.map((category, index) => {
             const active = categoryFilter === category.slug
             return (
