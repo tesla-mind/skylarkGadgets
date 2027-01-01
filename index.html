@@ -6,20 +6,15 @@
     <meta name="theme-color" content="#070d19" />
     <script>
       (() => {
-        let theme;
+        let theme = "dark";
         try {
-          theme = localStorage.getItem("theme");
-        } catch {
-          theme = null;
-        }
-        if (theme !== "light" && theme !== "dark") {
-          theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        }
-        document.documentElement.setAttribute("data-theme", theme);
-        document.querySelector('meta[name="theme-color"]').setAttribute(
-          "content",
-          theme === "dark" ? "#070d19" : "#ffffff"
-        );
+          const storedTheme = localStorage.getItem("skylark_theme");
+          if (storedTheme === "light" || storedTheme === "dark") theme = storedTheme;
+        } catch {}
+        const root = document.documentElement;
+        root.dataset.theme = theme;
+        root.classList.toggle("dark", theme === "dark");
+        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#080e1a" : "#ffffff");
       })();
     </script>
     <title>Skylark’s Place Gadgets</title>

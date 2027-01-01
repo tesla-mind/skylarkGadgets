@@ -1,10 +1,8 @@
 import { create } from 'zustand'
 import { cartKey, calculateTotals } from '../utils/cart.js'
-import { promoService } from '../services/promoService.js'
 
 export const useCartStore = create((set, get) => ({
   items: {},
-  promo: { valid: false, percent: 0, message: '', code: '' },
   drawerOpen: false,
   addItem: (productId, specId) => set((state) => {
     const key = cartKey(productId, specId)
@@ -20,14 +18,9 @@ export const useCartStore = create((set, get) => ({
     else items[key] = { ...item, qty }
     return { items }
   }),
-  applyPromo: async (code) => {
-    const result = await promoService.validatePromo(code)
-    set({ promo: { ...result, code: code.trim().toUpperCase() } })
-    return result
-  },
-  clearCart: () => set({ items: {}, promo: { valid: false, percent: 0, message: '', code: '' } }),
+  clearCart: () => set({ items: {} }),
   openDrawer: () => set({ drawerOpen: true }),
   closeDrawer: () => set({ drawerOpen: false }),
-  getTotals: (products) => calculateTotals(get().items, products, get().promo.percent),
+  getTotals: (products) => calculateTotals(get().items, products),
   getItemCount: () => Object.values(get().items).reduce((sum, item) => sum + item.qty, 0),
 }))

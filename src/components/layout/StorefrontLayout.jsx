@@ -8,12 +8,11 @@ export default function StorefrontLayout() {
   const { toast, toastVisible, dismissToast } = useCart()
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] font-['Poppins',system-ui,-apple-system,'Segoe_UI',Roboto,sans-serif] text-[var(--text)] antialiased">
-      <div className="h-8 bg-[var(--brand-bg)] text-[11px] text-[var(--brand-text)]">
-        <div className="mx-auto grid h-full max-w-[1280px] grid-cols-1 items-center px-4 sm:grid-cols-3 sm:px-6 lg:px-10">
-          <span className="hidden sm:block">Made for your next big leap</span>
-          <span aria-hidden="true" />
-          <Link to="/shop" className="hidden justify-self-end text-sm font-medium transition hover:text-[var(--amber)] sm:block">Explore the collection →</Link>
+    <div className="min-h-screen bg-white font-['Poppins',system-ui,-apple-system,'Segoe_UI',Roboto,sans-serif] text-[#0B1526] antialiased">
+      <div className="h-8 bg-[#060D17] text-[11px] text-white">
+        <div className="mx-auto grid h-full max-w-[1280px] grid-cols-1 items-center px-4 sm:grid-cols-2 sm:px-6 lg:px-10">
+          <span className="text-center sm:text-left">Made for your next big leap</span>
+          <Link to="/shop" className="hidden justify-self-end text-sm font-medium transition hover:text-[#F5C518] sm:block">Explore the collection →</Link>
         </div>
       </div>
       <Navbar />

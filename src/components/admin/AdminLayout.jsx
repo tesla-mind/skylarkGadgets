@@ -93,16 +93,61 @@ function AdminNav({ pathname, onNavigate, mobile = false }) {
   )
 }
 
+function AdminSearchForm({ searchInput, appliedSearchQuery, onChange, onSubmit, onClear, className = "" }) {
+  const hasSearchText = Boolean(searchInput || appliedSearchQuery)
+  return (
+    <form role="search" aria-label="Search products" onSubmit={onSubmit} className={`flex min-w-0 items-center gap-2 ${className}`}>
+      <div className="relative min-w-0 flex-1">
+        <FiSearch aria-hidden className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <input
+          type="text"
+          value={searchInput}
+          onChange={onChange}
+          placeholder="Search products or category..."
+          aria-label="Search products or category"
+          className="h-10 w-full rounded-lg border pl-9 pr-10 text-sm outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+          style={{ backgroundColor: "var(--surface)", borderColor: "var(--line)", color: "var(--text)" }}
+        />
+        {hasSearchText && (
+          <button
+            type="button"
+            onClick={onClear}
+            aria-label="Clear search"
+            className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded text-lg leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            style={{ color: "var(--muted)" }}
+          >
+            ×
+          </button>
+        )}
+      </div>
+      <button type="submit" className="h-10 shrink-0 rounded-lg bg-[#1456F0] px-4 text-sm font-semibold text-white transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+        Search
+      </button>
+    </form>
+  )
+}
+
 export default function AdminLayout({ onLogout }) {
   const { pathname } = useLocation()
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [searchQuery, setSearchQuery] = useState("")
+  const [searchInput, setSearchInput] = useState("")
+  const [appliedSearchQuery, setAppliedSearchQuery] = useState("")
   const currentItem = NAV_ITEMS.find((item) => isItemActive(item, pathname))
-  const currentView = pathname.includes("/edit")
-    ? "Edit Product"
-    : pathname === "/admin/products/new" || pathname === "/admin"
-      ? "Post Product"
-      : currentItem?.label || "Admin"
+  const currentView = pathname === "/admin/products/new" || pathname === "/admin"
+    ? "Post Product"
+    : currentItem?.label || "Admin"
+  const showSearch = currentView === "Overview" || currentView === "Catalog & Products"
+  const searchQuery = showSearch ? appliedSearchQuery : ""
+
+  function submitSearch(event) {
+    event.preventDefault()
+    setAppliedSearchQuery(searchInput.trim())
+  }
+
+  function clearSearch() {
+    setSearchInput("")
+    setAppliedSearchQuery("")
+  }
 
   useEffect(() => {
     if (!drawerOpen) return undefined
@@ -207,62 +252,73 @@ export default function AdminLayout({ onLogout }) {
       </aside>
 
       <div className="min-h-screen lg:pl-60 xl:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-[var(--line)] bg-[var(--surface)] px-3 sm:px-5 lg:px-6">
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            aria-label="Open admin navigation"
-            aria-expanded={drawerOpen}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[var(--muted)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus)] lg:hidden"
-          >
-            <FiMenu aria-hidden />
-          </button>
-          <div className="min-w-0 flex-1 lg:hidden">
-            <p className="truncate text-sm font-bold tracking-[-0.02em]">SkyLarksPlace.</p>
-            <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">Admin</p>
+        <header className="sticky top-0 z-20 border-b" style={{ backgroundColor: "var(--surface)", borderColor: "var(--line)" }}>
+          <div className="flex h-16 items-center gap-2 px-3 sm:px-5 lg:px-6">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open admin navigation"
+              aria-expanded={drawerOpen}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/40 lg:hidden"
+            >
+              <FiMenu aria-hidden />
+            </button>
+            <div className="min-w-0 flex-1 lg:hidden">
+              <p className="truncate text-sm font-bold tracking-[-0.02em]">SkyLarksPlace.</p>
+              <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">Admin</p>
+            </div>
+            <div className="hidden min-w-0 flex-1 items-center gap-5 lg:flex">
+              <p className="shrink-0 text-sm font-semibold">
+                <span className="text-slate-500">Admin</span>
+                <span className="mx-2 text-slate-300">/</span>
+                {currentView}
+              </p>
+              {showSearch && (
+                <AdminSearchForm
+                  searchInput={searchInput}
+                  appliedSearchQuery={appliedSearchQuery}
+                  onChange={(event) => setSearchInput(event.target.value)}
+                  onSubmit={submitSearch}
+                  onClear={clearSearch}
+                  className="mx-auto w-full max-w-[420px]"
+                />
+              )}
+            </div>
+            <button
+              type="button"
+              disabled
+              aria-label="Notifications coming soon"
+              className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 sm:grid"
+            >
+              <FiBell aria-hidden />
+            </button>
+            <button
+              type="button"
+              disabled
+              aria-label="Help coming soon"
+              className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 lg:grid"
+            >
+              <FiHelpCircle aria-hidden />
+            </button>
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E8EEFF] text-xs font-bold text-[#1456F0]" aria-label="Admin profile">
+              A
+            </span>
           </div>
-          <div className="hidden min-w-0 flex-1 items-center gap-5 lg:flex">
-            <p className="shrink-0 text-sm font-semibold">
-              <span className="text-[var(--muted)]">Admin</span>
-              <span className="mx-2 text-[var(--muted)]">/</span>
-              {currentView}
-            </p>
-            <label className="relative mx-auto block w-full max-w-[420px]">
-              <span className="sr-only">Search products or category</span>
-              <FiSearch aria-hidden className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Search products or category..."
-                className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface-input)] pl-9 pr-3 text-sm text-[var(--text)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--focus)] focus:ring-1 focus:ring-[var(--focus)]"
+          {showSearch && (
+            <div className="px-3 pb-3 sm:px-5 lg:hidden">
+              <AdminSearchForm
+                searchInput={searchInput}
+                appliedSearchQuery={appliedSearchQuery}
+                onChange={(event) => setSearchInput(event.target.value)}
+                onSubmit={submitSearch}
+                onClear={clearSearch}
               />
-            </label>
-          </div>
-          <button
-            type="button"
-            disabled
-            aria-label="Notifications coming soon"
-            className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-[var(--muted)] sm:grid"
-          >
-            <FiBell aria-hidden />
-          </button>
-          <button
-            type="button"
-            disabled
-            aria-label="Help coming soon"
-            className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-[var(--muted)] lg:grid"
-          >
-            <FiHelpCircle aria-hidden />
-          </button>
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--surface-2)] text-xs font-bold text-[var(--blue)]" aria-label="Admin profile">
-            A
-          </span>
-          <ThemeToggle className="h-9 w-9 shrink-0" />
+            </div>
+          )}
         </header>
 
         <main className="mx-auto min-h-[calc(100vh-4rem)] max-w-[1600px] px-4 py-5 pb-24 sm:px-6 md:py-7 lg:px-8 lg:pb-8">
-          <Outlet context={{ searchQuery, setSearchQuery }} />
+          <Outlet context={{ searchQuery }} />
         </main>
       </div>
 

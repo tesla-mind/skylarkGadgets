@@ -1,106 +1,110 @@
-const ACCESSORY_KEYWORDS = [
-  "case", "cover", "charger", "charging", "power bank", "powerbank", "cable",
-  "adapter", "hub", "dongle", "stand", "mount", "strap", "band",
-  "screen protector", "tempered glass", "dock", "tripod", "memory card",
-  "sd card", "ssd", "flash drive", "controller skin", "sleeve", "bag",
-  "pouch", "anker", "magsafe", "usb-c", "lightning",
-]
-
-const GAME_KEYWORDS = [
-  "fc 24", "fc 25", "fc 26", "fifa", "efootball", "pes", "call of duty",
-  "gta", "spider-man", "spiderman", "god of war", "elden ring", "zelda",
-  "mario", "mortal kombat", "tekken", "nba 2k", "gran turismo", "last of us",
-  "disc game", "video game", "edition game", "ps4 game", "ps5 game",
-  "xbox game", "switch game", "game disc",
-]
-
-const CONSOLE_KEYWORDS = [
-  "playstation", "ps5", "ps4", "ps3", "xbox", "nintendo switch", "steam deck",
-  "rog ally", "console", "dualsense", "dualshock", "joy-con",
-]
-
-const WEARABLE_KEYWORDS = [
-  "watch", "smartwatch", "apple watch", "galaxy watch", "garmin", "fitbit",
-  "whoop", "band", "tracker", "oura", "ring",
-]
-
-const AUDIO_KEYWORDS = [
-  "wh-1000", "wf-1000", "xm4", "xm5", "airpods", "earbuds", "earphone",
-  "headphone", "headset", "speaker", "jbl", "charge 5", "flip", "boombox",
-  "bose", "beats", "marshall", "soundbar", "nest mini", "homepod", "echo dot",
-  "tws", "buds", "audio", "mic", "microphone",
-]
-
-const CAMERA_KEYWORDS = [
-  "camera", "canon", "nikon", "fujifilm", "lumix", "sony alpha", "a7", "zv-",
-  "gopro", "dji", "osmo", "insta360", "camcorder", "mirrorless", "dslr", "lens",
-  "webcam",
-]
-
-const LAPTOP_KEYWORDS = [
-  "macbook", "laptop", "notebook", "chromebook", "thinkpad", "ideapad",
-  "zenbook", "vivobook", "xps", "inspiron", "pavilion", "spectre", "envy",
-  "surface laptop", "rog", "legion", "omen", "acer", "asus", "dell", "hp",
-  "lenovo", "ultrabook",
-]
-
-const PHONE_KEYWORDS = [
-  "iphone", "galaxy s", "galaxy a", "galaxy z", "pixel", "redmi", "xiaomi",
-  "poco", "oneplus", "tecno", "infinix", "itel", "oppo", "vivo", "realme",
-  "nokia", "motorola", "huawei", "phone", "smartphone",
-]
-
-const CATEGORY_ALIASES = {
-  uk: "phones",
-  new: "phones",
-  "uk-used-phones": "phones",
-  "brand-new-phones": "phones",
-  spk: "audio",
-  "bluetooth-speakers": "audio",
-  head: "audio",
-  "professional-headsets": "audio",
-  buds: "audio",
-  "airpods-and-earbuds": "audio",
-  watch: "wearables",
-  smartwatches: "wearables",
-  lap: "laptops",
-  mifi: "accessories",
-  chg: "accessories",
-  "charging-accessories": "accessories",
-  pb: "accessories",
-  "power-banks": "accessories",
-}
-
-function normalizeWords(value) {
-  return String(value || "")
+export function normalizeSlug(value) {
+  if (value == null) return ""
+  return String(value)
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
     .trim()
-    .replace(/\s+/g, " ")
-}
-
-function hasKeyword(name, keywords) {
-  const paddedName = ` ${name} `
-  return keywords.some((keyword) => paddedName.includes(` ${normalizeWords(keyword)} `))
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
 }
 
 export function normalizeCategory(value) {
-  const normalized = normalizeWords(value).replace(/\s+/g, "-")
-  return CATEGORY_ALIASES[normalized] || normalized
+  return normalizeSlug(value)
 }
 
-export function categorizeByName(name) {
-  const normalized = normalizeWords(name)
+const EXCLUDED_CATEGORY_NAMES = new Set(["postman demo category updated"])
 
-  if (hasKeyword(normalized, ACCESSORY_KEYWORDS)) return "accessories"
-  if (hasKeyword(normalized, GAME_KEYWORDS)) return "games"
-  if (hasKeyword(normalized, CONSOLE_KEYWORDS)) return "gaming-consoles"
-  if (hasKeyword(normalized, WEARABLE_KEYWORDS)) return "wearables"
-  if (/\b(?:wh|wf)\s*1000\s*xm[45]\b/.test(normalized) || hasKeyword(normalized, AUDIO_KEYWORDS)) return "audio"
-  if (hasKeyword(normalized, CAMERA_KEYWORDS)) return "cameras"
-  if (hasKeyword(normalized, LAPTOP_KEYWORDS)) return "laptops"
-  if (/\bgalaxy\s+[saz]\s*\d/.test(normalized) || hasKeyword(normalized, PHONE_KEYWORDS)) return "phones"
-  return null
+export function filterVisibleCategories(categories) {
+  if (!Array.isArray(categories)) return []
+  return categories.filter((category) => {
+    const name = typeof category === "string"
+      ? category
+      : [category?.name, category?.title, category?.label]
+        .find((value) => value != null && String(value).trim() !== "") || ""
+    return !EXCLUDED_CATEGORY_NAMES.has(String(name).trim().toLowerCase())
+  })
+}
+
+export function getCategorySlug(category) {
+  if (!category || typeof category !== "object") return normalizeSlug(category)
+  return normalizeSlug(category.slug || category.name || category.title || "")
+}
+
+function asReferences(value) {
+  return Array.isArray(value) ? value : value == null ? [] : [value]
+}
+
+function referenceIds(reference) {
+  if (!reference || typeof reference !== "object") {
+    return reference == null || String(reference).trim() === "" ? [] : [String(reference).trim()]
+  }
+  return [
+    reference.categoryId,
+    reference.category_id,
+    reference.backendId,
+    reference.id,
+    reference._id,
+  ]
+    .filter((id) => id != null && String(id).trim() !== "")
+    .map((id) => String(id).trim())
+}
+
+function referenceSlugs(reference) {
+  return reference && typeof reference === "object"
+    ? [reference.slug, reference.categorySlug, reference.category_slug]
+    : [reference]
+}
+
+function referenceNames(reference) {
+  return reference && typeof reference === "object"
+    ? [reference.name, reference.title, reference.categoryName, reference.category_name]
+    : [reference]
+}
+
+function normalizedValues(values) {
+  return values.map(normalizeSlug).filter(Boolean)
+}
+
+export function productBelongsToCategory(product, category) {
+  const productReferences = [
+    ...asReferences(product.categories),
+    ...asReferences(product.category),
+    ...asReferences(product.categoryIds),
+    product.categoryId,
+    product.category_id,
+  ]
+  const categoryIds = new Set(referenceIds(category))
+  if (productReferences.some((reference) => referenceIds(reference).some((id) => categoryIds.has(id)))) {
+    return true
+  }
+
+  const categorySlug = getCategorySlug(category)
+  const productSlugs = normalizedValues([
+    product.categorySlug,
+    product.category_slug,
+    ...asReferences(product.categories).flatMap(referenceSlugs),
+    ...asReferences(product.category).flatMap((reference) => [
+      ...referenceSlugs(reference),
+      ...referenceNames(reference),
+    ]),
+    product.categoryName,
+    product.category_name,
+  ])
+  if (categorySlug && productSlugs.includes(categorySlug)) return true
+
+  const categoryNames = new Set(normalizedValues([
+    category?.name,
+    category?.title,
+    category?.categoryName,
+    category?.category_name,
+  ]))
+  const productNames = normalizedValues([
+    product.categoryName,
+    product.category_name,
+    ...asReferences(product.categories).flatMap(referenceNames),
+    ...asReferences(product.category).flatMap(referenceNames),
+  ])
+  return productNames.some((name) => categoryNames.has(name))
 }

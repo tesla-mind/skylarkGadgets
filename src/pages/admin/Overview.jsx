@@ -1,25 +1,60 @@
 import { useEffect, useMemo, useState } from "react"
 import { useOutletContext } from "react-router-dom"
-import { FiArrowRight, FiBox, FiPlus, FiTag, FiFileText } from "react-icons/fi"
-import { getProducts } from "../../utils/admin/api.js"
-import { CATEGORIES, formatNaira } from "../../utils/admin/constants.js"
+import { FiArrowRight, FiPlus } from "react-icons/fi"
+import { getAdminUserMessage, getCategories, getProducts } from "../../utils/admin/api.js"
+import { formatNaira } from "../../utils/admin/constants.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
+import { productBelongsToCategory } from "../../utils/storefront/categories.js"
+import { createUniqueKeys } from "../../utils/uniqueKeys.js"
 
-export default function Overview({ onAdd, onEdit, onGoProducts }) {
+function dedupeProducts(products) {
+  const seenIds = new Set()
+  return products.filter((product) => {
+    const ids = [product.productId, product.id, product.backendId, product._id]
+      .filter((value) => value != null && String(value).trim() !== "")
+      .map((value) => String(value).trim())
+    if (!ids.length) return true
+    if (ids.some((id) => seenIds.has(id))) return false
+    ids.forEach((id) => seenIds.add(id))
+    return true
+  })
+}
+
+function readCount(...values) {
+  for (const value of values) {
+    if (value == null || value === "") continue
+    const count = Number(value)
+    if (Number.isSafeInteger(count) && count >= 0) return count
+  }
+  return null
+}
+
+function getBackendCategoryCount(category, type) {
+  const counts = category.counts || category.productCounts || {}
+  return type === "active"
+    ? readCount(category.activeProductCount, category.activeProductsCount, category.activeCount, counts.active, counts.activeCount, counts.activeProducts)
+    : readCount(category.productCount, category.totalProductCount, category.productsCount, category.totalCount, counts.total, counts.totalCount, counts.totalProducts)
+}
+
+export default function Overview({ onAdd, onGoProducts }) {
   const context = useOutletContext() || {}
   const searchQuery = context.searchQuery || ""
   const [products, setProducts] = useState([])
+  const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
   useEffect(() => {
     let active = true
-    getProducts()
-      .then((result) => {
-        if (active) setProducts(result)
+    Promise.all([getProducts(), getCategories()])
+      .then(([result, availableCategories]) => {
+        if (active) {
+          setProducts(result)
+          setCategories(availableCategories)
+        }
       })
       .catch((loadError) => {
-        if (active) setError(loadError.message || "Could not load catalog data.")
+        if (active) setError(getAdminUserMessage(loadError))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -27,18 +62,40 @@ export default function Overview({ onAdd, onEdit, onGoProducts }) {
     return () => { active = false }
   }, [])
 
-  const liveCount = products.filter((product) => product.status === "live").length
-  const draftCount = products.filter((product) => product.status === "draft").length
-  const activeCategoryCount = new Set(products.map((product) => product.category).filter(Boolean)).size
+  const uniqueProducts = useMemo(() => dedupeProducts(products), [products])
+  const activeCount = uniqueProducts.filter((product) => product.isActive).length
+  const inactiveCount = uniqueProducts.filter((product) => !product.isActive).length
+  const activeCategoryCount = categories.length
+  const categoryCounts = useMemo(() => {
+    const hasProductRecords = uniqueProducts.length > 0
+    return categories.map((category) => {
+      const matchingProducts = hasProductRecords
+        ? uniqueProducts.filter((product) => productBelongsToCategory(product, category))
+        : []
+      const activeCount = hasProductRecords
+        ? matchingProducts.filter((product) => product.isActive).length
+        : getBackendCategoryCount(category, "active") ?? 0
+      const totalCount = hasProductRecords
+        ? matchingProducts.length
+        : Math.max(getBackendCategoryCount(category, "total") ?? 0, activeCount)
+      return { category, totalCount, activeCount }
+    })
+  }, [categories, uniqueProducts])
   const recent = useMemo(() => [...products]
     .filter((product) => productMatchesSearch(product, searchQuery))
     .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime())
     .slice(0, 5), [products, searchQuery])
-
+  const categoryKeys = createUniqueKeys(categories, (category) => (
+    category.backendId || category.key || category.slug
+  ), "overview-category")
+  const recentProductKeys = createUniqueKeys(recent, (product) => (
+    product.backendId || product.productId || product.id || product._id || product.key
+  ), "overview-product")
+  const maxCategoryTotal = categoryCounts.reduce((maximum, item) => Math.max(maximum, item.totalCount), 0)
   const metrics = [
-    { label: "Live Products", value: liveCount, icon: FiBox, color: "bg-[var(--surface-2)] text-[var(--blue)]" },
-    { label: "Categories", value: activeCategoryCount, icon: FiTag, color: "bg-violet-50 text-violet-700" },
-    { label: "Drafts", value: draftCount, icon: FiFileText, color: "bg-[var(--surface-2)] text-[var(--text)]" },
+    { label: "Active Products", value: activeCount },
+    { label: "Categories", value: activeCategoryCount },
+    { label: "Inactive Products", value: inactiveCount },
   ]
 
   return (
@@ -60,12 +117,11 @@ export default function Overview({ onAdd, onEdit, onGoProducts }) {
         <p className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5 text-sm text-[var(--muted)]">Loading overview…</p>
       ) : (
         <>
-          <section aria-label="Catalog summary" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {metrics.map(({ label, value, icon: Icon, color }) => (
-              <article key={label} className="min-w-0 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5">
-                <span className={`grid h-9 w-9 place-items-center rounded-lg ${color}`}><Icon aria-hidden /></span>
-                <p className="mt-4 text-2xl font-bold tabular-nums">{value}</p>
-                <p className="mt-0.5 text-xs font-medium text-[var(--muted)] sm:text-sm">{label}</p>
+          <section aria-label="Catalog summary" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {metrics.map(({ label, value }) => (
+              <article key={label} className="min-w-0 rounded-xl border px-4 py-3.5" style={{ backgroundColor: "var(--surface)", borderColor: "var(--line)" }}>
+                <p className="text-xs font-medium sm:text-sm" style={{ color: "var(--muted)" }}>{label}</p>
+                <p className="mt-1 text-2xl font-bold leading-none tabular-nums" style={{ color: "var(--text)" }}>{value}</p>
               </article>
             ))}
           </section>
@@ -76,20 +132,20 @@ export default function Overview({ onAdd, onEdit, onGoProducts }) {
                 <div><h2 className="font-bold">Catalog by category</h2><p className="mt-0.5 text-xs text-[var(--muted)]">Products grouped by storefront category</p></div>
                 <button type="button" onClick={onGoProducts} className="shrink-0 text-xs font-semibold text-[var(--blue)] hover:text-[var(--blue)]">View catalog <FiArrowRight aria-hidden className="ml-1 inline" /></button>
               </div>
-              <div className="divide-y divide-[var(--line)] px-4 sm:px-5">
-                {CATEGORIES.map((category) => {
-                  const count = products.filter((product) => product.category === category.slug).length
-                  const live = products.filter((product) => product.category === category.slug && product.status === "live").length
-                  const width = products.length ? `${Math.max(4, (count / products.length) * 100)}%` : "0%"
+              <div className="divide-y divide-slate-100 px-4 sm:px-5">
+                {categoryCounts.length ? categoryCounts.map(({ category, totalCount, activeCount }, index) => {
+                  const width = maxCategoryTotal > 0
+                    ? `${Math.min(100, (activeCount / maxCategoryTotal) * 100)}%`
+                    : "0%"
                   return (
-                    <div key={category.slug} className="flex items-center gap-3 py-3">
+                    <div key={categoryKeys[index]} className="flex items-center gap-3 py-3">
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2 text-sm"><span className="truncate font-medium">{category.title}</span><span className="shrink-0 text-xs tabular-nums text-[var(--muted)]">{live} live · {count} total</span></div>
-                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-2)]"><div className="h-full rounded-full bg-[var(--blue)]" style={{ width }} /></div>
+                        <div className="flex items-center justify-between gap-2 text-sm"><span className="truncate font-medium">{category.title || category.name || category.slug}</span><span className="shrink-0 text-xs tabular-nums text-slate-500">{activeCount} active · {totalCount} total</span></div>
+                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-[#1456F0]" style={{ width }} /></div>
                       </div>
                     </div>
                   )
-                })}
+                }) : <p className="py-6 text-center text-sm text-slate-500">No category data available yet.</p>}
               </div>
             </section>
 
@@ -99,25 +155,24 @@ export default function Overview({ onAdd, onEdit, onGoProducts }) {
                 <button type="button" onClick={onGoProducts} className="shrink-0 text-xs font-semibold text-[var(--blue)]">View all</button>
               </div>
               {recent.length ? (
-                <ul className="divide-y divide-[var(--line)]">
-                  {recent.map((product) => {
+                <ul className="divide-y divide-slate-100">
+                  {recent.map((product, index) => {
                     const image = product.images?.[0] || product.image || product.imageUrl
                     return (
-                      <li key={product.id} className="flex min-w-0 items-center gap-3 px-4 py-3 sm:px-5">
-                        <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--surface-2)]">
-                          {image ? <img src={image} alt="" className="h-full w-full object-contain" /> : <span aria-hidden className="h-5 w-5 rounded border border-dashed border-[var(--line)]" />}
+                      <li key={recentProductKeys[index]} className="flex min-w-0 items-center gap-3 px-4 py-3 sm:px-5">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                          {image ? <img src={image} alt="" className="h-full w-full object-contain" /> : <span aria-hidden className="h-5 w-5 rounded border border-dashed border-slate-300" />}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold">{product.name || "Untitled product"}</p>
-                          <p className="truncate text-xs text-[var(--muted)]">{CATEGORIES.find((item) => item.slug === product.category)?.title || product.category || "—"} · {formatNaira(product.price)}</p>
+                          <p className="truncate text-sm font-semibold">{product.name || "Data not available yet."}</p>
+                          <p className="truncate text-xs text-slate-500">{categories.find((item) => item.slug === product.category)?.title || product.category || "—"} · {formatNaira(product.price)}</p>
                         </div>
-                        <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${product.status === "draft" ? "bg-[var(--surface-2)] text-[var(--muted)]" : "bg-[var(--success-bg)] text-[var(--success-text)]"}`}>{product.status === "draft" ? "Draft" : "Live"}</span>
-                        <button type="button" onClick={() => onEdit(product.id)} className="shrink-0 text-xs font-semibold text-[var(--blue)]">Edit</button>
+                        <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${product.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{product.isActive ? "Active" : "Inactive"}</span>
                       </li>
                     )
                   })}
                 </ul>
-              ) : <p className="px-5 py-8 text-center text-sm text-[var(--muted)]">{products.length ? "No products match your search." : "Products you add will appear here."}</p>}
+              ) : <p className="px-5 py-8 text-center text-sm text-slate-500">{products.length ? "No products match your search." : "No data available yet."}</p>}
             </section>
           </div>
         </>

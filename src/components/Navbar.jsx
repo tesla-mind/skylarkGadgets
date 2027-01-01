@@ -16,10 +16,32 @@ const mainLinks = [
   ["Audio", "/shop/audio"],
 ]
 
+function Brand({ logoFailed, onLogoError }) {
+  return (
+    <Link to="/" aria-label="SkyLarksPlace home" className="inline-flex h-full shrink-0 items-center">
+      {logoFailed ? (
+        <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm font-bold tracking-tight text-[#0B1526]">
+          <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-lg bg-[#1456F0] text-white">S</span>
+          SkyLarksPlace
+        </span>
+      ) : (
+        <img
+          src="/SkylarkLogo2.svg"
+          alt=""
+          onError={onLogoError}
+          draggable="false"
+          className="h-8 w-auto shrink-0 select-none object-contain dark:brightness-110 sm:h-9"
+        />
+      )}
+    </Link>
+  )
+}
+
 export default function Navbar() {
   const { itemCount } = useCart()
   const location = useLocation()
   const [menuLocation, setMenuLocation] = useState(null)
+  const [logoFailed, setLogoFailed] = useState(false)
   const menuOpen = menuLocation === location
 
   useEffect(() => {
@@ -44,19 +66,16 @@ export default function Navbar() {
     <>
       <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--surface)] text-[var(--text)] backdrop-blur">
         <div className="mx-auto flex h-[72px] max-w-[1280px] items-center gap-4 px-4 sm:px-6 lg:px-10">
-          {/* <Link to="/" className="shrink-0 text-xl font-bold tracking-[-0.03em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]">SkyLarksPlace.</Link> */}
-          <svg role="img" aria-label="Skylark’s Place Gadgets — Bringing the marketplace to you" viewBox="0 0 875.7 238.12" className="h-[30px] w-[120px] text-[var(--text)] lg:h-[100px] lg:w-[160px]">
-            <use href="/SkylarkLogo2.svg#Layer_x0020_1" />
-          </svg>
+          <Brand logoFailed={logoFailed} onLogoError={() => setLogoFailed(true)} />
           <nav aria-label="Primary navigation" className="mx-auto hidden items-center gap-4 lg:flex lg:gap-5 xl:gap-7">
             {mainLinks.map(([label, to]) => <NavLink key={to} to={to} end className={({ isActive }) => `whitespace-nowrap text-sm font-medium transition hover:text-[var(--blue)] ${isActive ? "text-[var(--blue)]" : "text-[var(--text)]"}`}>{label}</NavLink>)}
             {/* <a href={buildWhatsAppInquiryUrl("Hello SkyLarksPlace, I'd like to place an order.")} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium transition hover:text-[#25D366]"><FaWhatsapp aria-hidden className="text-[#25D366]" />Order via WhatsApp</a> */}
           </nav>
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
-            <Link to="/search" aria-label="Search products" className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"><FiSearch aria-hidden className="h-5 w-5" /></Link>
-            <Link to="/cart" aria-label={`Shopping bag, ${itemCount} items`} className="relative grid h-10 w-10 place-items-center rounded-full transition hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]">
-              <FiShoppingBag aria-hidden className="h-5 w-5" /><span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--blue)] px-1 text-[10px] font-bold text-white" data-testid="cart-count">{itemCount}</span>
+            <Link to="/search" aria-label="Search products" className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"><FiSearch aria-hidden className="h-5 w-5" /></Link>
+            <Link to="/cart" aria-label={`Shopping bag, ${itemCount} items`} className="relative grid h-10 w-10 place-items-center rounded-full transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
+              <FiShoppingBag aria-hidden className="h-5 w-5" /><span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#2563EB] px-1 text-[10px] font-bold text-white" data-testid="cart-count">{itemCount}</span>
             </Link>
             <button type="button" onClick={() => setMenuLocation(menuOpen ? null : location)} aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} aria-controls="mobile-nav-drawer" className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] lg:hidden">{menuOpen ? <FiX aria-hidden /> : <FiMenu aria-hidden />}</button>
           </div>
@@ -81,13 +100,9 @@ export default function Navbar() {
         inert={!menuOpen || undefined}
         className={`fixed inset-y-0 left-0 z-50 flex w-[82vw] max-w-[320px] flex-col rounded-none border-r border-[var(--line)] bg-[var(--surface)] text-[var(--text)] shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:hidden ${menuOpen ? "pointer-events-auto translate-x-0" : "pointer-events-none -translate-x-full"}`}
       >
-        <div className="flex items-center justify-between border-b border-[var(--line)] px-5 py-5 pt-[calc(env(safe-area-inset-top)+1.25rem)]">
-       
-          <svg role="img" aria-label="Skylark’s Place Gadgets — Bringing the marketplace to you" viewBox="0 0 875.7 238.12" className="h-[30px] w-[120px] text-[var(--text)]">
-            <use href="/SkylarkLogo2.svg#Layer_x0020_1" />
-          </svg>
-          <ThemeToggle />
-          <button type="button" onClick={() => setMenuLocation(null)} aria-label="Close navigation menu" className="grid h-10 w-10 place-items-center rounded-none border border-[var(--line)] transition-colors hover:border-[var(--focus)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"><FiX aria-hidden /></button>
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-5 pt-[calc(env(safe-area-inset-top)+1.25rem)]">
+          <Brand logoFailed={logoFailed} onLogoError={() => setLogoFailed(true)} />
+          <button type="button" onClick={() => setMenuLocation(null)} aria-label="Close navigation menu" className="grid h-10 w-10 place-items-center rounded-none border border-slate-200 transition-colors hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"><FiX aria-hidden /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-4 py-3">
           {[...mainLinks, ["Search", "/search"]].map(([label, to]) => {

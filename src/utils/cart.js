@@ -2,7 +2,7 @@ export function cartKey(productId, specId) {
   return `${productId}|${specId}`
 }
 
-export function calculateTotals(items, products, promoPercent = 0) {
+export function calculateTotals(items, products) {
   let subtotal = 0
   let itemCount = 0
   const lines = Object.values(items).map((item) => {
@@ -14,6 +14,5 @@ export function calculateTotals(items, products, promoPercent = 0) {
     itemCount += item.qty
     return { ...item, product, spec, unitPrice, lineTotal }
   })
-  const discount = promoPercent ? Math.round(subtotal * (promoPercent / 100)) : 0
-  return { subtotal, discount, total: subtotal - discount, itemCount, lines }
+  return { subtotal, total: subtotal, itemCount, lines }
 }

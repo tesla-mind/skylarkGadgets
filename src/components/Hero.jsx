@@ -1,20 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { PRODUCTS, formatNaira, getCategory, normalizeCategory } from "../data/catalog.js"
+import { formatNaira } from "../data/catalog.js"
 import { Link } from "./common/StorefrontLink.jsx"
 import { useCart } from "../hooks/useCart.js"
 import { ProductArtwork } from "./products/ProductArtwork.jsx"
-import AddToBagButton from "./products/AddToBagButton.jsx"
+import { useCatalogStore } from "../store/useCatalogStore.js"
+import { createUniqueKeys } from "../utils/uniqueKeys.js"
 
 const ANIMATION_DURATION = 9000
 const CAMERA_START = { x: -500, y: -281.25, width: 2600, height: 1462.5 }
 const CAMERA_INTERIOR = { x: 365, y: 280, width: 870, height: 489.375 }
-
-const SHELVES = [
-  { id: "flagship", label: "Flagship", title: "The flagship shelf.", categories: ["phones", "laptops", "gaming-consoles", "audio"] },
-  { id: "games", label: "Games", title: "The games aisle.", categories: ["gaming-consoles", "audio"] },
-  { id: "creator", label: "Creator", title: "Creator corner.", categories: ["cameras", "audio", "laptops"] },
-  { id: "daily", label: "Daily", title: "Good things, daily.", categories: ["wearables", "accessories", "audio"] },
-]
 
 const INITIAL_PHASE = {
   showSettledUI: false,
@@ -34,36 +28,7 @@ function smoothstep(value) {
   return progress * progress * (3 - 2 * progress)
 }
 
-function getCameraViewBox(progress) {
-  return Object.keys(CAMERA_START)
-    .map((key) => CAMERA_START[key] + (CAMERA_INTERIOR[key] - CAMERA_START[key]) * progress)
-    .join(" ")
-}
-
-function getShelfProducts(categories) {
-  const groups = categories.map((category) => PRODUCTS.filter((product) => (
-    normalizeCategory(product.category) === normalizeCategory(category)
-    && Number.isFinite(Number(product.price))
-    && Number(product.price) > 0
-  )))
-  const products = []
-  const seenSlugs = new Set()
-  const groupLength = Math.max(0, ...groups.map((group) => group.length))
-
-  for (let index = 0; index < groupLength && products.length < 4; index += 1) {
-    groups.forEach((group) => {
-      const product = group[index]
-      if (product?.slug && !seenSlugs.has(product.slug) && products.length < 4) {
-        seenSlugs.add(product.slug)
-        products.push(product)
-      }
-    })
-  }
-
-  return products
-}
-
-function StorefrontScene({ svgRef }) {
+function StorefrontScene({ svgRef, isDesktop }) {
   return (
     <svg
       ref={svgRef}
@@ -222,16 +187,10 @@ function StorefrontScene({ svgRef }) {
   )
 }
 
-function ShowcasePanel({
-  activeShelf,
-  addItem,
-  isInteractive,
-  panelRef,
-  productsByShelf,
-  onSelectShelf,
-}) {
-  const shelf = SHELVES.find((item) => item.id === activeShelf) || SHELVES[0]
-  const products = productsByShelf[shelf.id] || []
+function ShowcasePanel({ categories, isInteractive, panelRef, products }) {
+  const productKeys = createUniqueKeys(products, (product) => (
+    product.productId || product.id || product._id || product.slug
+  ), "hero-product")
 
   return (
     <div
@@ -243,52 +202,41 @@ function ShowcasePanel({
       className={`w-full max-w-[900px] overflow-hidden rounded-2xl border border-white/15 bg-[#0B1526] p-3.5 shadow-[0_18px_50px_rgba(0,0,0,0.45)] backdrop-blur-md sm:p-4 ${isInteractive ? "pointer-events-auto" : "pointer-events-none"}`}
       style={{ opacity: 0, transform: "translateY(16px)", willChange: "transform, opacity" }}
     >
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[#F5C518]">
-            Curated shelf · {shelf.label}
-          </p>
-          <h3 className="mt-1 text-base font-semibold leading-tight text-white sm:text-lg">{shelf.title}</h3>
-        </div>
-        <Link to="/shop" className="mb-0.5 whitespace-nowrap text-[10px] font-semibold text-[#F5C518] hover:text-white">
+      <div className="flex items-center justify-between gap-3">
+        <p className="whitespace-nowrap text-[9px] font-semibold uppercase tracking-[0.16em] text-[#F5C518]">
+          Storefront products
+        </p>
+        <Link to="/shop" className="whitespace-nowrap text-[10px] font-semibold text-[#F5C518] hover:text-[#FFD33D]">
           Shop all →
         </Link>
       </div>
 
-      <div className="my-2.5 grid grid-cols-4 gap-1" role="group" aria-label="Choose a product shelf">
-        {SHELVES.map((item) => {
-          const isActive = item.id === shelf.id
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-label={item.title}
-              aria-pressed={isActive}
-              disabled={!isInteractive}
-              onClick={() => onSelectShelf(item.id)}
-              className={`whitespace-nowrap rounded-none border px-2 py-1 text-center text-[10px] font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5C518] ${
-                isActive
-                  ? "border-[#F5C518] bg-[#F5C518] text-[#0B1526]"
-                  : "border-white/15 text-[var(--brand-muted)] hover:border-white/40 hover:text-white"
-              }`}
-            >
-              {item.label}
-            </button>
-          )
-        })}
-      </div>
-
       {products.length > 0 ? (
-        <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
-          {products.map((product) => {
-            const categoryTitle = getCategory(product.category)?.title || product.category || ""
+        <div className="grid grid-cols-2 gap-2">
+          {products.map((product, index) => {
+            const productId = product.productId ?? product.id ?? product._id
+            const productUrl = productId == null || String(productId).trim() === ""
+              ? "/shop"
+              : `/product/${encodeURIComponent(productId)}`
+            const categorySlug = typeof product.category === "object" ? product.category?.slug : product.category
+            const categoryTitle = product.categoryTitle
+              || categories.find((category) => category.slug === categorySlug)?.title
+              || categorySlug
+              || ""
             const metadata = [product.brand, categoryTitle].filter(Boolean).join(" · ")
-            const price = formatNaira(product.price)
+            const price = product.price === null
+              || product.price === undefined
+              || !Number.isFinite(Number(product.price))
+              || Number(product.price) <= 0
+              ? "Price unavailable"
+              : formatNaira(product.price)
 
             return (
-              <article
-                key={product.slug}
-                className="group relative min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#101D33] transition-colors hover:border-[#F5C518]"
+              <Link
+                key={productKeys[index]}
+                to={productUrl}
+                aria-label={`${product.name}, ${price}`}
+                className="group flex min-w-0 items-center gap-2.5 rounded-xl overflow-hidden border border-white/10 bg-[#101D33]/90 p-1.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F5C518] hover:bg-[#13233D] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5C518]"
               >
                 <Link
                   to={`/product/${product.slug}`}
@@ -320,25 +268,29 @@ function ShowcasePanel({
           })}
         </div>
       ) : (
-        <p className="py-3 text-xs text-[var(--brand-muted)]">No products in this collection yet.</p>
+        <p className="py-3 text-xs text-slate-300">No products available yet.</p>
       )}
     </div>
   )
 }
 
 export default function Hero() {
-  const { addItem } = useCart()
+  const { products, categories } = useCatalogStore()
+  const [isDesktop, setIsDesktop] = useState(() => (
+    typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches
+  ))
   const [phase, setPhase] = useState(INITIAL_PHASE)
-  const [activeShelf, setActiveShelf] = useState("flagship")
+  const isDesktopRef = useRef(isDesktop)
   const phaseRef = useRef(INITIAL_PHASE)
   const svgRef = useRef(null)
   const introCopyRef = useRef(null)
   const settledCopyRef = useRef(null)
   const panelRef = useRef(null)
 
-  const productsByShelf = useMemo(() => Object.fromEntries(
-    SHELVES.map((shelf) => [shelf.id, getShelfProducts(shelf.categories)]),
-  ), [])
+  isDesktopRef.current = isDesktop
+
+  const showcaseProducts = useMemo(() => products.slice(0, 4), [products])
+  console.log("[Hero Featured]", showcaseProducts)
 
   const selectShelf = (id) => setActiveShelf(id)
 
@@ -505,8 +457,8 @@ export default function Hero() {
             <h2 className="mt-5 text-4xl font-bold leading-[0.98] tracking-tight sm:text-5xl lg:text-[52px] xl:text-6xl">
               You’re in.<br /><span className="text-[var(--amber)]">Find a little wow.</span>
             </h2>
-            <p className="mt-4 text-sm text-[var(--brand-muted)] sm:text-base">
-              Phones, games, cameras, and good ideas.<br />Take a look around.
+            <p className="mt-4 text-sm text-slate-200/90 sm:text-base">
+              Catalog data is not available yet.<br />Product listings will appear here when connected.
             </p>
             <Link
               to="/shop"
@@ -516,16 +468,16 @@ export default function Hero() {
             </Link>
           </div>
 
-          <div className={`flex w-full min-w-0 justify-center lg:flex-1 lg:justify-end ${phase.showShowcasePanel ? "" : "pointer-events-none"}`}>
-            <ShowcasePanel
-              activeShelf={activeShelf}
-              addItem={addItem}
-              isInteractive={phase.showShowcasePanel}
-              panelRef={panelRef}
-              productsByShelf={productsByShelf}
-              onSelectShelf={selectShelf}
-            />
-          </div>
+          {isDesktop && (
+            <div className="hidden lg:flex lg:flex-1 lg:min-w-0 lg:justify-end">
+              <ShowcasePanel
+                isInteractive={phase.showDesktopPanel}
+                panelRef={panelRef}
+                products={showcaseProducts}
+                categories={categories}
+              />
+            </div>
+          )}
         </div>
       </div>
 

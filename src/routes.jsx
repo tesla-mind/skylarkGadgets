@@ -45,7 +45,7 @@ export default function AppRoutes() {
           <Route index element={<HomePage />} />
           <Route path="shop" element={<ShopPage />} />
           <Route path="shop/:categorySlug" element={<ShopPage />} />
-          <Route path="product/:slug" element={<ProductDetailPage />} />
+          <Route path="product/:productId" element={<ProductDetailPage />} />
           <Route path="search" element={<SearchPage />} />
           <Route path="cart" element={<CartPage />} />
           <Route path="contact" element={<ContactPage />} />
