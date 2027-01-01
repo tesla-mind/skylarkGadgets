@@ -96,7 +96,7 @@ export default function HomePage() {
 
     <section className="bg-[#EEF4FC]"><div className="mx-auto flex min-h-12 max-w-[1280px] items-center justify-center px-4 py-3 text-center text-xs font-normal leading-relaxed text-slate-600"><span className="mr-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#2563EB]" /><span>Good things happen when you find the right tech. So we make finding it a little easier.</span><Link to="/shop" className="ml-2 hidden shrink-0 text-sm font-medium text-[#2563EB] sm:inline">• Meet your next favourite →</Link></div></section>
 
-    <section className="bg-[#F8FAFC]">
+    <section id="inside-store" className="scroll-mt-20 bg-[#F8FAFC]">
       <div className="mx-auto max-w-[1280px] px-3 py-16 sm:px-6 lg:px-8">
         <div className="flex items-end justify-between gap-4"><div><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2563EB]">YOUR WORLD, UPGRADED</p><h2 className="mt-2 text-[34px] font-semibold leading-tight tracking-[-0.02em] sm:text-[42px]">Inside the store. Start anywhere.</h2><p className="mt-2 text-sm font-normal leading-relaxed text-slate-500">Explore the things you use, play, and create.</p></div><Link to="/shop" className="hidden shrink-0 text-sm font-medium text-[#2563EB] sm:block">See everything →</Link></div>
         {categories.length ? (
