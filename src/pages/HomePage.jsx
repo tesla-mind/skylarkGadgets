@@ -150,7 +150,7 @@ export default function HomePage() {
         : error
           ? <p role="alert" className="mt-8 rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">Products could not be loaded right now.</p>
           : shortlist.length
-            ? <div className="mt-8 grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 lg:gap-5">{shortlist.map((product, index) => <ProductCard key={productKeys[index]} product={{ ...product, categoryTitle: categoryTitle(product) }} />)}</div>
+            ? <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 lg:gap-5">{shortlist.map((product, index) => <ProductCard key={productKeys[index]} product={{ ...product, categoryTitle: categoryTitle(product) }} />)}</div>
             : <p className="mt-8 rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">No products available yet.</p>}
     </div></section>
 
