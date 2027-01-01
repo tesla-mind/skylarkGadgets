@@ -19,6 +19,7 @@ function referenceIds(reference) {
   }
   return [
     reference.categoryId,
+    reference.category_id,
     reference.backendId,
     reference.id,
     reference._id,
@@ -29,7 +30,15 @@ function referenceIds(reference) {
 
 function referenceNames(reference) {
   const values = reference && typeof reference === "object"
-    ? [reference.name, reference.title, reference.slug]
+    ? [
+      reference.name,
+      reference.title,
+      reference.slug,
+      reference.categoryName,
+      reference.category_name,
+      reference.categorySlug,
+      reference.category_slug,
+    ]
     : [reference]
   return values
     .filter((value) => typeof value === "string" && value.trim())
@@ -43,6 +52,11 @@ export function productBelongsToCategory(product, category) {
     ...asReferences(product.category),
     ...asReferences(product.categoryIds),
     product.categoryId,
+    product.category_id,
+    product.categoryName,
+    product.category_name,
+    product.categorySlug,
+    product.category_slug,
   ]
   const categoryIds = new Set(referenceIds(category))
   const categoryNames = new Set(referenceNames(category))

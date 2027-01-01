@@ -1,11 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useOutletContext } from "react-router-dom"
 import {
-  FiCheck,
-  FiBox,
   FiImage,
   FiPlus,
-  FiTag,
   FiUpload,
   FiX,
 } from "react-icons/fi"
@@ -820,18 +817,15 @@ export default function ProductForm() {
       {pageError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{pageError}</p>}
       {success && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">{success}</p>}
 
-      <section aria-label="Catalog summary" className="grid grid-cols-3 gap-3">
+      <section aria-label="Catalog summary" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[
-          ["Active Products", activeCount, FiBox, "text-[#1456F0]"],
-          ["Categories", categoryCount, FiTag, "text-violet-700"],
-          ["Inactive Products", inactiveCount, FiCheck, "text-slate-600"],
-        ].map(([label, value, Icon, tone]) => (
-          <article key={label} className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-500 sm:text-sm">
-              <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-50 ${tone}`}><Icon aria-hidden /></span>
-              <span className="truncate">{label}</span>
-            </div>
-            <p className={`mt-3 text-2xl font-bold tabular-nums ${tone}`}>{value}</p>
+          ["Active Products", activeCount],
+          ["Categories", categoryCount],
+          ["Inactive Products", inactiveCount],
+        ].map(([label, value]) => (
+          <article key={label} className="min-w-0 rounded-xl border px-4 py-3.5" style={{ backgroundColor: "var(--surface)", borderColor: "var(--line)" }}>
+            <p className="text-xs font-medium sm:text-sm" style={{ color: "var(--muted)" }}>{label}</p>
+            <p className="mt-1 text-2xl font-bold leading-none tabular-nums" style={{ color: "var(--text)" }}>{value}</p>
           </article>
         ))}
       </section>
