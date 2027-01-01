@@ -3,7 +3,8 @@ import { useOutletContext } from "react-router-dom"
 import { FiPlus } from "react-icons/fi"
 import ConfirmDeleteModal from "../../components/admin/ConfirmDeleteModal.jsx"
 import AdminProductPreviewModal from "../../components/admin/AdminProductPreviewModal.jsx"
-import { deleteProduct, getAdminUserMessage, getCategories, getProducts, setProductStatus } from "../../utils/admin/api.js"
+import ProductStatusConfirmModal from "../../components/admin/ProductStatusConfirmModal.jsx"
+import { deleteProduct, getAdminUserMessage, getCategories, getProductIdentifier, getProducts, normalizeProductStatusResponse, setProductStatus } from "../../utils/admin/api.js"
 import { getCategoryLabel, getProductPrice } from "../../utils/admin/productDisplay.js"
 import { sortProductsNewestFirst } from "../../utils/admin/productSorting.js"
 import { productMatchesSearch } from "../../utils/admin/search.js"
@@ -15,11 +16,6 @@ const MAX_IMAGES = 6
 
 function ProductState({ isActive }) {
   return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{isActive ? "Active" : "Inactive"}</span>
-}
-
-function canPublishProduct(product) {
-  const imageCount = product.images?.length || (product.image ? 1 : 0)
-  return Boolean(product.name?.trim() && product.category && imageCount >= 1 && imageCount <= MAX_IMAGES)
 }
 
 function getCategoryProductCount(category) {
@@ -67,6 +63,10 @@ export default function Products({ onAdd }) {
   const deletingIdsRef = useRef(new Set())
   const [targetProduct, setTargetProduct] = useState(null)
   const [deleteError, setDeleteError] = useState("")
+  const [statusTarget, setStatusTarget] = useState(null)
+  const [statusError, setStatusError] = useState("")
+  const [statusSubmitting, setStatusSubmitting] = useState(false)
+  const statusSubmittingRef = useRef(false)
   const [previewProduct, setPreviewProduct] = useState(null)
   const [toast, setToast] = useState("")
   const toastTimerRef = useRef(null)
@@ -148,13 +148,52 @@ export default function Products({ onAdd }) {
   const productKeys = createUniqueKeys(shown, (product) => (
     product.backendId || product.productId || product.id || product._id || product.key
   ), "admin-product")
-  async function toggle(product) {
+  function openStatusConfirmation(product, nextIsActive) {
+    if (statusSubmittingRef.current) return
+    const productId = getProductIdentifier(product)
+    if (!productId) {
+      showToast("Couldn't update this product. Refresh the catalog and try again.")
+      return
+    }
     setError("")
+    setStatusError("")
+    setStatusTarget({ product, productId, nextIsActive })
+  }
+
+  function closeStatusConfirmation() {
+    if (statusSubmittingRef.current) return
+    setStatusTarget(null)
+    setStatusError("")
+  }
+
+  async function confirmStatusChange() {
+    if (!statusTarget || statusSubmittingRef.current) return
+    const { productId, nextIsActive } = statusTarget
+    statusSubmittingRef.current = true
+    setStatusSubmitting(true)
+    setStatusError("")
     try {
-      await setProductStatus(product.backendId, !product.isActive)
-      await load()
+      const response = await setProductStatus(productId, nextIsActive)
+      const result = normalizeProductStatusResponse(response, productId, nextIsActive)
+      setItems((current) => current.map((item) => (
+        getProductIdentifier(item) === result.productId
+          ? { ...item, isActive: result.isActive }
+          : item
+      )))
+      setStatusTarget(null)
+      showToast(`Product ${result.isActive ? "activated" : "deactivated"}`)
     } catch (actionError) {
-      setError(getAdminUserMessage(actionError))
+      const message = getAdminUserMessage(actionError)
+      if (actionError.status === 404) {
+        await load()
+        setError(message)
+        setStatusTarget(null)
+      } else {
+        setStatusError(message)
+      }
+    } finally {
+      statusSubmittingRef.current = false
+      setStatusSubmitting(false)
     }
   }
 
@@ -239,6 +278,16 @@ export default function Products({ onAdd }) {
           error={deleteError}
           onCancel={closeDeleteModal}
           onConfirm={confirmDelete}
+        />
+      )}
+      {statusTarget && (
+        <ProductStatusConfirmModal
+          product={statusTarget.product}
+          nextIsActive={statusTarget.nextIsActive}
+          isSubmitting={statusSubmitting}
+          error={statusError}
+          onCancel={closeStatusConfirmation}
+          onConfirm={confirmStatusChange}
         />
       )}
       {previewProduct && (
@@ -334,7 +383,7 @@ export default function Products({ onAdd }) {
                     <td className="px-3 py-3"><ProductState isActive={product.isActive} /></td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
-                        <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? `Complete required fields and add 1–${MAX_IMAGES} photos before activating.` : undefined} onClick={(event) => { event.stopPropagation(); toggle(product) }} className="min-h-9 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
+                        <button type="button" disabled={statusSubmitting} onClick={(event) => { event.stopPropagation(); openStatusConfirmation(product, product.isActive ? false : true) }} className="min-h-9 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
                         <button type="button" disabled={!product.backendId || deletingIds.has(String(product.backendId))} onClick={(event) => { event.stopPropagation(); openDeleteModal(product) }} className="min-h-9 rounded-md px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50">Delete</button>
                       </div>
                     </td>
@@ -364,7 +413,7 @@ export default function Products({ onAdd }) {
                   <p className="mt-1 text-xs text-slate-500">{getCategoryLabel(product, categoryMap) || "—"}</p>
                   <p className="mt-1 text-xs font-semibold tabular-nums">{getProductPrice(product)} <span className="font-normal text-slate-500">· {Math.min(MAX_IMAGES, product.images?.length || (product.image ? 1 : 0))} / {MAX_IMAGES} photos</span></p>
                   <div className="mt-2 flex flex-wrap gap-3">
-                    <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? `Complete required fields and add 1–${MAX_IMAGES} photos before activating.` : undefined} onClick={(event) => { event.stopPropagation(); toggle(product) }} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
+                    <button type="button" disabled={statusSubmitting} onClick={(event) => { event.stopPropagation(); openStatusConfirmation(product, product.isActive ? false : true) }} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
                     <button type="button" disabled={!product.backendId || deletingIds.has(String(product.backendId))} onClick={(event) => { event.stopPropagation(); openDeleteModal(product) }} className="text-xs font-semibold text-rose-600 disabled:cursor-not-allowed disabled:opacity-50">Delete</button>
                   </div>
                 </div>

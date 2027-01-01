@@ -7,10 +7,12 @@ import {
   FiX,
 } from "react-icons/fi"
 import ConfirmDeleteModal from "../../components/admin/ConfirmDeleteModal.jsx"
+import ProductStatusConfirmModal from "../../components/admin/ProductStatusConfirmModal.jsx"
 import {
   getAttributes,
   getBrands,
   getCategories,
+  getProductIdentifier,
   getProducts,
   createProduct,
   deleteProduct,
@@ -21,6 +23,7 @@ import {
   validateProductImages,
   MAX_IMAGES_PER_PRODUCT,
   getAdminUserMessage,
+  normalizeProductStatusResponse,
 } from "../../utils/admin/api.js"
 import { formatNaira } from "../../utils/admin/constants.js"
 import { getCategoryLabel, getProductPrice } from "../../utils/admin/productDisplay.js"
@@ -112,11 +115,6 @@ function ProductStatus({ isActive }) {
   return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{isActive ? "Active" : "Inactive"}</span>
 }
 
-function canPublishProduct(product) {
-  const images = product.images?.length || (product.image ? 1 : 0)
-  return Boolean(product.name?.trim() && (product.categoryIds?.length || product.category) && images >= 1 && images <= MAX_IMAGES)
-}
-
 function isActiveCategory(category) {
   return String(category.isActive ?? category.active ?? "").toLowerCase() === "true"
     || String(category.status || "").toUpperCase() === "ACTIVE"
@@ -173,6 +171,10 @@ export default function ProductForm() {
   const deletingIdsRef = useRef(new Set())
   const [targetProduct, setTargetProduct] = useState(null)
   const [deleteError, setDeleteError] = useState("")
+  const [statusTarget, setStatusTarget] = useState(null)
+  const [statusError, setStatusError] = useState("")
+  const [statusSubmitting, setStatusSubmitting] = useState(false)
+  const statusSubmittingRef = useRef(false)
   const [selectedImage, setSelectedImage] = useState(0)
   const [page, setPage] = useState(1)
   const [createdProductId, setCreatedProductId] = useState("")
@@ -717,17 +719,55 @@ export default function ProductForm() {
     setBusy(false)
   }
 
-  async function toggleProduct(product) {
-    setPageError("")
-    if (!product.isActive && !canPublishProduct(product)) {
-      setPageError(`Complete the product name, brand, categories, and variants, and add 1–${MAX_IMAGES} photos before activating.`)
+  function toggleProduct(product, nextIsActive) {
+    if (statusSubmittingRef.current) return
+    const productId = getProductIdentifier(product)
+    if (!productId) {
+      showProductUploadedToast("Couldn't update this product. Refresh the catalog and try again.")
       return
     }
+    setPageError("")
+    setStatusError("")
+    setStatusTarget({ product, productId, nextIsActive })
+  }
+
+  function closeStatusConfirmation() {
+    if (statusSubmittingRef.current) return
+    setStatusTarget(null)
+    setStatusError("")
+  }
+
+  async function confirmStatusChange() {
+    if (!statusTarget || statusSubmittingRef.current) return
+    const { productId, nextIsActive } = statusTarget
+    statusSubmittingRef.current = true
+    setStatusSubmitting(true)
+    setStatusError("")
     try {
-      await setProductStatus(product.backendId, !product.isActive)
-      setItems(await getProducts())
+      const response = await setProductStatus(productId, nextIsActive)
+      const result = normalizeProductStatusResponse(response, productId, nextIsActive)
+      setItems((current) => sortProductsNewestFirst(current.map((item) => (
+        getProductIdentifier(item) === result.productId
+          ? { ...item, isActive: result.isActive }
+          : item
+      ))))
+      setStatusTarget(null)
+      showProductUploadedToast(`Product ${result.isActive ? "activated" : "deactivated"}`)
     } catch (error) {
-      setPageError(getUserFriendlyError(error))
+      if (getErrorStatus(error) === 404) {
+        try {
+          setItems(sortProductsNewestFirst(await getProducts()))
+          setPageError("Product not found. The catalog was refreshed.")
+        } catch {
+          setPageError("Product not found. The catalog could not be refreshed.")
+        }
+        setStatusTarget(null)
+      } else {
+        setStatusError(getUserFriendlyError(error))
+      }
+    } finally {
+      statusSubmittingRef.current = false
+      setStatusSubmitting(false)
     }
   }
 
@@ -804,6 +844,16 @@ export default function ProductForm() {
           error={deleteError}
           onCancel={closeDeleteModal}
           onConfirm={confirmDelete}
+        />
+      )}
+      {statusTarget && (
+        <ProductStatusConfirmModal
+          product={statusTarget.product}
+          nextIsActive={statusTarget.nextIsActive}
+          isSubmitting={statusSubmitting}
+          error={statusError}
+          onCancel={closeStatusConfirmation}
+          onConfirm={confirmStatusChange}
         />
       )}
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -1137,7 +1187,7 @@ export default function ProductForm() {
                           <td className="px-3 py-3"><ProductStatus isActive={product.isActive} /></td>
                           <td className="px-3 py-3">
                             <div className="flex justify-end gap-1">
-                              <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? "Complete required fields and add 1–6 photos before activating." : undefined} onClick={() => toggleProduct(product)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
+                              <button type="button" disabled={statusSubmitting} onClick={() => toggleProduct(product, product.isActive ? false : true)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
                               <button type="button" disabled={!product.backendId || deletingIds.has(String(product.backendId))} onClick={() => openDeleteModal(product)} className="min-h-8 rounded-md px-2 text-xs font-semibold text-rose-600 disabled:cursor-not-allowed disabled:opacity-50">Delete</button>
                             </div>
                           </td>
@@ -1154,7 +1204,7 @@ export default function ProductForm() {
                         <div className="flex items-start justify-between gap-2"><p className="break-words text-sm font-semibold">{product.name || "Data not available yet."}</p><ProductStatus isActive={product.isActive} /></div>
                         <p className="mt-1 truncate text-xs text-slate-500">{getCategoryLabel(product, categoryMap) || "—"} · {getProductPrice(product)}</p>
                         <div className="mt-2 flex flex-wrap gap-3">
-                          <button type="button" disabled={!product.backendId || (!product.isActive && !canPublishProduct(product))} title={!product.backendId ? "This product has no backend ID." : !product.isActive && !canPublishProduct(product) ? `Complete required fields and add 1–${MAX_IMAGES} photos before activating.` : undefined} onClick={() => toggleProduct(product)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
+                          <button type="button" disabled={statusSubmitting} onClick={() => toggleProduct(product, product.isActive ? false : true)} className="text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
                           <button type="button" disabled={!product.backendId || deletingIds.has(String(product.backendId))} onClick={() => openDeleteModal(product)} className="text-xs font-semibold text-rose-600 disabled:cursor-not-allowed disabled:opacity-50">Delete</button>
                         </div>
                       </div>

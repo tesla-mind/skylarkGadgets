@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { adminLogin } from "../../utils/admin/api.js";
+import { ADMIN_SESSION_NOTICE_KEY } from "../../services/apiClient.js"
 
 
 function Icon({ name, size = 20, className = "" }) {
@@ -202,7 +203,15 @@ export default function AdminLogin({ onSuccess }) {
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
   const [show, setShow] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => {
+    try {
+      const notice = sessionStorage.getItem(ADMIN_SESSION_NOTICE_KEY)
+      if (notice) sessionStorage.removeItem(ADMIN_SESSION_NOTICE_KEY)
+      return notice || ""
+    } catch {
+      return ""
+    }
+  });
   const [busy, setBusy] = useState(false);
 
   async function handleSubmit(e) {

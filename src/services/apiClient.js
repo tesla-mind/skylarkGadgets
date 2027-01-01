@@ -5,12 +5,21 @@ export { API_BASE_URL }
 
 export const ADMIN_TOKEN_KEY = "skylarks_admin_token"
 export const ADMIN_EXPIRY_KEY = "skylarks_admin_token_expires_at"
+export const ADMIN_SESSION_NOTICE_KEY = "skylarks_admin_session_notice"
+export const ADMIN_SESSION_EXPIRED_MESSAGE = "Your admin session expired. Please sign in again."
 
 function isLoginRequest(config) {
   return String(config?.url || "").includes("/auth/login")
 }
 
 function redirectToAdminLogin() {
+  try {
+    if (typeof sessionStorage !== "undefined") {
+      sessionStorage.setItem(ADMIN_SESSION_NOTICE_KEY, ADMIN_SESSION_EXPIRED_MESSAGE)
+    }
+  } catch {
+    // Continue redirecting if browser storage is unavailable.
+  }
   if (typeof window !== "undefined" && window.location.pathname !== "/admin/login") {
     window.location.assign("/admin/login")
   }

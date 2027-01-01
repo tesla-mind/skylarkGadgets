@@ -1,5 +1,11 @@
 import axios from "axios"
-import { ADMIN_EXPIRY_KEY, ADMIN_TOKEN_KEY, apiClient } from "../../services/apiClient.js"
+import {
+  ADMIN_EXPIRY_KEY,
+  ADMIN_SESSION_EXPIRED_MESSAGE,
+  ADMIN_SESSION_NOTICE_KEY,
+  ADMIN_TOKEN_KEY,
+  apiClient,
+} from "../../services/apiClient.js"
 import { filterVisibleCategories, normalizeSlug } from "../storefront/categories.js"
 
 let onSessionInvalidated = () => {}
@@ -38,7 +44,14 @@ function clearSession(notify = false) {
   scheduledExpiry = null
   sessionStorage.removeItem(ADMIN_TOKEN_KEY)
   sessionStorage.removeItem(ADMIN_EXPIRY_KEY)
-  if (notify) onSessionInvalidated()
+  if (notify) {
+    try {
+      sessionStorage.setItem(ADMIN_SESSION_NOTICE_KEY, ADMIN_SESSION_EXPIRED_MESSAGE)
+    } catch {
+      // Session invalidation must still redirect if browser storage is unavailable.
+    }
+    onSessionInvalidated()
+  }
 }
 
 export const getToken = () => {
@@ -241,6 +254,17 @@ function normalizeBackendId(record, prefix) {
   return value == null ? "" : String(value).trim()
 }
 
+function normalizeActiveFlag(value) {
+  if (typeof value === "boolean") return value
+  if (typeof value === "number") return value !== 0
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase()
+    if (["false", "0", "inactive", "no", ""].includes(normalized)) return false
+    if (["true", "1", "active", "yes"].includes(normalized)) return true
+  }
+  return Boolean(value)
+}
+
 function normalizeProduct(product, index = 0) {
   const id = normalizeBackendId(product, "product")
   const categoryRecord = product.category && typeof product.category === "object"
@@ -279,7 +303,7 @@ function normalizeProduct(product, index = 0) {
     category,
     categoryId: categoryId == null ? "" : String(categoryId).trim(),
     images,
-    isActive: Boolean(product.isActive),
+    isActive: normalizeActiveFlag(product.isActive),
   }
 }
 
@@ -509,11 +533,63 @@ export async function createProduct(product) {
   return { ...response, productId: String(productId) }
 }
 
-export async function setProductStatus(id, isActive) {
+export async function setProductStatus(id, nextIsActive) {
   return request(`/products/${encodeURIComponent(id)}/status`, {
+    method: "PATCH",
+    data: { isActive: nextIsActive },
+  })
+}
+
+export async function setVariantStatus(productId, variantId, isActive) {
+  return request(`/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}/status`, {
     method: "PATCH",
     data: { isActive: Boolean(isActive) },
   })
+}
+
+export async function setCategoryStatus(categoryId, isActive) {
+  return request(`/categories/${encodeURIComponent(categoryId)}/status`, {
+    method: "PATCH",
+    data: { isActive: Boolean(isActive) },
+  })
+}
+
+export async function setCollectionStatus(collectionId, isActive) {
+  return request(`/collections/${encodeURIComponent(collectionId)}/status`, {
+    method: "PATCH",
+    data: { isActive: Boolean(isActive) },
+  })
+}
+
+export function normalizeProductStatusResponse(response, fallbackProductId, fallbackIsActive) {
+  const data = unwrapResponseData(response)
+  const product = data?.product
+    ?? data?.updatedProduct
+    ?? data?.adminProduct
+    ?? data?.updatedAdminProduct
+    ?? null
+  const productId = data?.productId
+    ?? product?.productId
+    ?? product?.id
+    ?? product?._id
+    ?? fallbackProductId
+  const isActive = typeof data?.isActive === "boolean"
+    ? data.isActive
+    : typeof product?.isActive === "boolean"
+      ? product.isActive
+      : Boolean(fallbackIsActive)
+  return { productId: String(productId), isActive, product }
+}
+
+export function getProductIdentifier(product) {
+  for (const candidate of [product?.productId, product?.id, product?.backendId]) {
+    if (candidate == null) continue
+    const identifier = String(candidate).trim()
+    if (!identifier || /^(undefined|null|nan|0)$/i.test(identifier)) continue
+    if (identifier === String(product?.key ?? "")) continue
+    return identifier
+  }
+  return ""
 }
 
 export async function deleteProduct(productId) {
