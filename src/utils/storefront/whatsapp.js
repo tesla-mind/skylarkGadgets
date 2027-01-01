@@ -13,16 +13,6 @@ function getProductUrl(product) {
   return typeof window === "undefined" ? path : `${window.location.origin}${path}`
 }
 
-function getProductImageUrl(product) {
-  const gallery = Array.isArray(product.imageGallery) ? product.imageGallery : []
-  const images = Array.isArray(product.images) ? product.images : []
-  const primaryImage = gallery.find((image) => image.isPrimary)?.imageUrl
-    || images.find((image) => image?.isPrimary || image?.is_primary)?.url
-  return product.imageUrl || product.image || primaryImage || gallery[0]?.imageUrl
-    || (typeof images[0] === "string" ? images[0] : images[0]?.url)
-    || ""
-}
-
 function buildMessage(lines, subtotal, customer = {}) {
   const hasUnpricedItems = lines.some((line) => line.price == null)
   const messageLines = [
@@ -31,8 +21,8 @@ function buildMessage(lines, subtotal, customer = {}) {
       `${index + 1}. ${line.name} × ${line.quantity} — ${line.price == null ? "Ask price on WhatsApp" : formatNaira(line.price * line.quantity)}`,
       ...(line.price == null ? [] : [`  Unit price: ${formatNaira(line.price)}`]),
       ...(line.variant ? [`  Variant: ${line.variant}`] : []),
+      ...(line.brand ? [`  Brand: ${line.brand}`] : []),
       ...(line.productUrl ? [`  Product: ${line.productUrl}`] : []),
-      ...(line.imageUrl ? [`  Image: ${line.imageUrl}`] : []),
     ]),
     hasUnpricedItems
       ? subtotal > 0 ? `Subtotal for priced items: ${formatNaira(subtotal)}` : "Subtotal: To be confirmed"
@@ -62,8 +52,8 @@ export function buildWhatsAppOrderUrl({ items, customer } = {}) {
       price: variant?.price ?? product.price ?? item.price,
       quantity: Number(item.quantity || item.qty || 1),
       variant: getVariantLabel(variant),
+      brand: product.brand?.name || product.brand || "",
       productUrl: getProductUrl(product),
-      imageUrl: getProductImageUrl(product),
     }
   })
   const subtotal = lines.reduce((sum, line) => (
@@ -75,23 +65,22 @@ export function buildWhatsAppOrderUrl({ items, customer } = {}) {
 
 export function buildSingleProductOrderUrl(product, quantity = 1) {
   const count = Math.max(1, Number(quantity) || 1)
-  const category = product.categoryTitle || product.category || "Category pending confirmation"
+  const brand = product.brand?.name || product.brand || ""
   const variant = product.selectedVariant
   const price = variant?.price ?? product.price
   const total = price == null ? null : price * count
   const variantLabel = getVariantLabel(variant)
   const productUrl = getProductUrl(product)
-  const imageUrl = getProductImageUrl(product)
   const message = [
     "Hello SkyLarksPlace, I'd like to order:",
     `Product: ${product.name || "Product"}`,
-    `Category: ${category}`,
+    ...(brand ? [`Brand: ${brand}`] : []),
     ...(variantLabel ? [`Variant: ${variantLabel}`] : []),
     `Quantity: ${count}`,
     `Unit price: ${formatNaira(price)}`,
     `Total: ${formatNaira(total)}`,
     ...(productUrl ? [`Product link: ${productUrl}`] : []),
-    ...(imageUrl ? [`Image: ${imageUrl}`] : []),
+
   ].join("\n")
 
   const phone = String(WHATSAPP_NUMBER).replace(/\D/g, "")
