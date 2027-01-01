@@ -3,7 +3,7 @@ import { FiMenu, FiSearch, FiShoppingBag, FiX } from "react-icons/fi"
 // import { FaWhatsapp } from "react-icons/fa"
 import { NavLink, useLocation } from "react-router-dom"
 import { Link } from "./common/StorefrontLink.jsx"
-import ThemeToggle from "./common/ThemeToggle.jsx"
+import ThemeSelector from "./common/ThemeSelector.jsx"
 import { useCart } from "../hooks/useCart.js"
 // import { buildWhatsAppInquiryUrl } from "../utils/storefront/whatsapp.js"
 
@@ -72,7 +72,7 @@ export default function Navbar() {
             {/* <a href={buildWhatsAppInquiryUrl("Hello SkyLarksPlace, I'd like to place an order.")} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium transition hover:text-[#25D366]"><FaWhatsapp aria-hidden className="text-[#25D366]" />Order via WhatsApp</a> */}
           </nav>
           <div className="ml-auto flex items-center gap-1">
-            <ThemeToggle />
+            <ThemeSelector className="hidden w-28 sm:block" />
             <Link to="/search" aria-label="Search products" className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"><FiSearch aria-hidden className="h-5 w-5" /></Link>
             <Link to="/cart" aria-label={`Shopping bag, ${itemCount} items`} className="relative grid h-10 w-10 place-items-center rounded-full transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
               <FiShoppingBag aria-hidden className="h-5 w-5" /><span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#2563EB] px-1 text-[10px] font-bold text-white" data-testid="cart-count">{itemCount}</span>
@@ -113,6 +113,10 @@ export default function Navbar() {
             <span className="flex items-center gap-3"><FiShoppingBag aria-hidden />Your bag</span>
             <span className="grid h-6 min-w-6 place-items-center bg-[#2563EB] px-1 text-[10px] font-bold text-white" data-testid="cart-count">{itemCount}</span>
           </Link>
+        </div>
+        <div className="border-t border-slate-200 px-5 py-4">
+          <label className="mb-2 block text-xs font-semibold text-slate-500">Theme</label>
+          <ThemeSelector className="w-full" />
         </div>
         {/* <div className="px-4 pb-[env(safe-area-inset-bottom)]">
           <a href={buildWhatsAppInquiryUrl("Hello SkyLarksPlace, I'd like to place an order.")} target="_blank" rel="noopener noreferrer" onClick={() => setMenuLocation(null)} className="mb-4 flex min-h-12 items-center justify-center gap-2 bg-[#25D366] px-4 text-sm font-semibold text-[#062913] transition-colors hover:bg-[#20c35e]"><FaWhatsapp aria-hidden />Order via WhatsApp</a>

@@ -1,61 +1,97 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react"
 import { THEME_STORAGE_KEY, ThemeContext } from "./themeContext.js"
 
-function isTheme(value) {
-  return value === "light" || value === "dark"
+const LEGACY_THEME_STORAGE_KEY = "skylark_theme"
+const THEME_MODES = ["light", "dark", "system"]
+
+function isThemeMode(value) {
+  return THEME_MODES.includes(value)
 }
 
-function readStoredTheme() {
+function readStoredThemeMode() {
   try {
-    const storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY)
-    if (isTheme(storedTheme)) return storedTheme
+    const storedMode = window.localStorage.getItem(THEME_STORAGE_KEY)
+    if (isThemeMode(storedMode)) return storedMode
+
+    const legacyMode = window.localStorage.getItem(LEGACY_THEME_STORAGE_KEY)
+    if (legacyMode === "light" || legacyMode === "dark") return legacyMode
   } catch {
-    return "dark"
+    return "system"
   }
-  return "dark"
+
+  return "system"
+}
+
+function getSystemTheme() {
+  const mediaQuery = window.matchMedia?.("(prefers-color-scheme: dark)")
+  return mediaQuery?.matches ? "dark" : "light"
 }
 
 function applyTheme(theme) {
   const root = document.documentElement
   root.dataset.theme = theme
   root.classList.toggle("dark", theme === "dark")
+  root.style.colorScheme = theme
+
   const themeColor = document.querySelector('meta[name="theme-color"]')
-  if (themeColor) themeColor.setAttribute("content", theme === "dark" ? "#080e1a" : "#ffffff")
+  if (themeColor) themeColor.setAttribute("content", theme === "dark" ? "#070d19" : "#f6f8fc")
 }
 
 export function ThemeProvider({ children }) {
-  const [theme, setThemeState] = useState(readStoredTheme)
+  const [themeMode, setThemeModeState] = useState(readStoredThemeMode)
+  const [systemTheme, setSystemTheme] = useState(getSystemTheme)
+  const [themeOverride, setThemeOverrideState] = useState(null)
 
-  const setTheme = useCallback((nextTheme) => {
-    if (!isTheme(nextTheme)) throw new TypeError('Theme must be "light" or "dark".')
-    setThemeState(nextTheme)
+  const setThemeMode = useCallback((nextMode) => {
+    if (!isThemeMode(nextMode)) return
+    setThemeModeState(nextMode)
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, nextMode)
+    } catch {
+      // Theme selection still works for this page when storage is unavailable.
+    }
+  }, [])
+  const setThemeOverride = useCallback((nextTheme) => {
+    if (nextTheme === null || nextTheme === "light" || nextTheme === "dark") {
+      setThemeOverrideState(nextTheme)
+    }
   }, [])
 
-  const toggleTheme = useCallback(() => {
-    setThemeState((currentTheme) => currentTheme === "dark" ? "light" : "dark")
-  }, [])
+  const resolvedTheme = themeMode === "system" ? systemTheme : themeMode
+  const displayedTheme = themeOverride ?? resolvedTheme
 
   useLayoutEffect(() => {
-    applyTheme(theme)
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, theme)
-    } catch {
-      // Theme remains active for this page even when storage is unavailable.
-    }
-  }, [theme])
+    applyTheme(displayedTheme)
+  }, [displayedTheme])
 
   useEffect(() => {
-    function syncTheme(event) {
-      if (event.key !== THEME_STORAGE_KEY && event.key !== null) return
-      const nextTheme = isTheme(event.newValue) ? event.newValue : "dark"
-      applyTheme(nextTheme)
-      setThemeState(nextTheme)
+    const mediaQuery = window.matchMedia?.("(prefers-color-scheme: dark)")
+    if (!mediaQuery) return undefined
+
+    const handleChange = (event) => setSystemTheme(event.matches ? "dark" : "light")
+    if (mediaQuery.addEventListener) {
+      mediaQuery.addEventListener("change", handleChange)
+      return () => mediaQuery.removeEventListener("change", handleChange)
     }
-    window.addEventListener("storage", syncTheme)
-    return () => window.removeEventListener("storage", syncTheme)
+
+    mediaQuery.addListener(handleChange)
+    return () => mediaQuery.removeListener(handleChange)
   }, [])
 
-  const value = useMemo(() => ({ theme, setTheme, toggleTheme }), [theme, setTheme, toggleTheme])
+  useEffect(() => {
+    const handleStorage = (event) => {
+      if (event.key !== THEME_STORAGE_KEY && event.key !== null) return
+      setThemeModeState(isThemeMode(event.newValue) ? event.newValue : "system")
+    }
+
+    window.addEventListener("storage", handleStorage)
+    return () => window.removeEventListener("storage", handleStorage)
+  }, [])
+
+  const value = useMemo(
+    () => ({ themeMode, resolvedTheme, setThemeMode, setThemeOverride }),
+    [themeMode, resolvedTheme, setThemeMode, setThemeOverride],
+  )
+
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
-

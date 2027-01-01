@@ -1,20 +1,30 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070d19" />
     <script>
       (() => {
-        let theme = "dark";
+        const key = "skylark-theme-mode";
+        const isMode = (value) => value === "system" || value === "light" || value === "dark";
+        let mode = "system";
         try {
-          const storedTheme = localStorage.getItem("skylark_theme");
-          if (storedTheme === "light" || storedTheme === "dark") theme = storedTheme;
+          const storedMode = localStorage.getItem(key);
+          if (isMode(storedMode)) {
+            mode = storedMode;
+          } else {
+            const legacyMode = localStorage.getItem("skylark_theme");
+            if (legacyMode === "light" || legacyMode === "dark") mode = legacyMode;
+          }
         } catch {}
+        const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const theme = mode === "system" ? (prefersDark ? "dark" : "light") : mode;
         const root = document.documentElement;
         root.dataset.theme = theme;
         root.classList.toggle("dark", theme === "dark");
-        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#080e1a" : "#ffffff");
+        root.style.colorScheme = theme;
+        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#070d19" : "#f6f8fc");
       })();
     </script>
     <title>Skylark’s Place Gadgets</title>

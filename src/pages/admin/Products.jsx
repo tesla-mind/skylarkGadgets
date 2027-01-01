@@ -381,7 +381,7 @@ export default function Products({ onAdd }) {
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {categoryHasNoProducts && (
-              <button type="button" onClick={() => setCategoryFilter("all")} className="min-h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+              <button type="button" onClick={() => setCategoryFilter("all")} className="min-h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700">
                 All categories
               </button>
             )}
@@ -405,7 +405,7 @@ export default function Products({ onAdd }) {
                     aria-controls="admin-product-preview-dialog"
                     onClick={() => setPreviewProduct(product)}
                     onKeyDown={(event) => handleProductKeyDown(event, product)}
-                    className="cursor-pointer border-b border-slate-100 last:border-0 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1456F0]"
+                    className="cursor-pointer border-b border-slate-100 last:border-0  focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1456F0]"
                   >
                     <td className="px-4 py-3">
                       <div className="flex min-w-0 items-center gap-3">

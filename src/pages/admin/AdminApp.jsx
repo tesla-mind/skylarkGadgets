@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useState } from "react"
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom"
 import { logout, setSessionInvalidationHandler, validateSession } from "../../utils/admin/api.js"
+import { useTheme } from "../../hooks/useTheme.js"
 import AdminLogin from "./AdminLogin.jsx"
 import AdminLayout from "../../components/admin/AdminLayout.jsx"
 import Overview from "./Overview.jsx"
@@ -8,6 +9,17 @@ import Products from "./Products.jsx"
 import ProductForm from "./ProductForm.jsx"
 import Orders from "./Orders.jsx"
 import Settings from "./Settings.jsx"
+
+function AdminLoginThemeLock({ children }) {
+  const { setThemeOverride } = useTheme()
+
+  useLayoutEffect(() => {
+    setThemeOverride("light")
+    return () => setThemeOverride(null)
+  }, [setThemeOverride])
+
+  return children
+}
 
 export default function AdminApp() {
   const [authed, setAuthed] = useState(false)
@@ -60,7 +72,10 @@ export default function AdminApp() {
   }
 
   return (
-    <div className={`fixed inset-0 z-[9999] overflow-auto ${authed ? "bg-[#F4F6F9] text-[#0B1526]" : "bg-[#060B17] text-white"}`}>
+    <div
+      className={`fixed inset-0 z-[9999] overflow-auto ${authed ? "" : "bg-[#060B17] text-white"}`}
+      style={authed ? { backgroundColor: "var(--bg)", color: "var(--text)" } : undefined}
+    >
       {checkingSession ? (
         <p className="p-6 text-center text-sm text-slate-400">Verifying admin session…</p>
       ) : authed ? (
@@ -83,13 +98,15 @@ export default function AdminApp() {
           </Route>
         </Routes>
       ) : (
-        <Routes>
-          <Route path="login" element={<AdminLogin onSuccess={() => {
-            setAuthed(true)
-            navigate("/admin", { replace: true })
-          }} />} />
-          <Route path="*" element={<Navigate to="/admin/login" replace />} />
-        </Routes>
+        <AdminLoginThemeLock>
+          <Routes>
+            <Route path="login" element={<AdminLogin onSuccess={() => {
+              setAuthed(true)
+              navigate("/admin", { replace: true })
+            }} />} />
+            <Route path="*" element={<Navigate to="/admin/login" replace />} />
+          </Routes>
+        </AdminLoginThemeLock>
       )}
     </div>
   )

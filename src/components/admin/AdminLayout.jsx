@@ -13,6 +13,7 @@ import {
   FiX,
 } from "react-icons/fi"
 import { Link, Outlet, useLocation } from "react-router-dom"
+import ThemeSelector from "../common/ThemeSelector.jsx"
 
 const NAV_ITEMS = [
   { to: "/admin/overview", label: "Overview", icon: <FiHome aria-hidden /> },
@@ -41,7 +42,7 @@ function navItemClass(active) {
   return `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition ${
     active
       ? "bg-[#1456F0] text-white"
-      : "text-slate-600 hover:bg-slate-100 hover:text-[#0B1526]"
+      : "text-slate-600  hover:text-[#0B1526]"
   }`
 }
 
@@ -163,7 +164,7 @@ export default function AdminLayout({ onLogout }) {
   }, [drawerOpen])
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-[#0B1526]">
+    <div className="min-h-screen" style={{ backgroundColor: "var(--bg)", color: "var(--text)" }}>
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-slate-200 bg-white px-4 py-5 xl:w-64 lg:flex">
         <div className="px-2">
           <Link to="/admin" className="block text-lg font-bold tracking-[-0.03em] text-[#0B1526]">
@@ -181,7 +182,7 @@ export default function AdminLayout({ onLogout }) {
             href="/"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-[#0B1526]"
+            className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-600 transition  hover:text-[#0B1526]"
           >
             Live Storefront <span aria-hidden>↗</span>
           </a>
@@ -244,6 +245,10 @@ export default function AdminLayout({ onLogout }) {
           <Link to="/" target="_blank" rel="noopener noreferrer" onClick={() => setDrawerOpen(false)} className="flex min-h-10 items-center px-3 text-sm font-medium text-slate-600">
             Live Storefront ↗
           </Link>
+          <div className="px-3 py-3">
+            <label className="mb-2 block text-xs font-semibold text-slate-500">Theme</label>
+            <ThemeSelector className="w-full" />
+          </div>
           <button type="button" onClick={onLogout} className="mt-1 min-h-10 w-full rounded-lg px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-100">
             Sign out
           </button>
@@ -299,6 +304,7 @@ export default function AdminLayout({ onLogout }) {
             >
               <FiHelpCircle aria-hidden />
             </button>
+            <ThemeSelector className="w-[88px] sm:w-28" />
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E8EEFF] text-xs font-bold text-[#1456F0]" aria-label="Admin profile">
               A
             </span>
