@@ -4,7 +4,7 @@ import { ADMIN_EXPIRY_KEY, ADMIN_TOKEN_KEY, apiClient } from "../../services/api
 let onSessionInvalidated = () => {}
 let expiryTimer = null
 let scheduledExpiry = null
-export const MAX_PRODUCT_IMAGES = 4
+export const MAX_IMAGES_PER_PRODUCT = 4
 
 export function getAdminUserMessage(error) {
   const status = error?.status ?? error?.cause?.response?.status
@@ -468,8 +468,8 @@ function productContractPayload({ name, description, brandId, categoryIds, varia
 
 export function validateProductImages(images) {
   const files = Array.from(images || [])
-  if (files.length < 1 || files.length > MAX_PRODUCT_IMAGES) {
-    throw new Error(`Choose between 1 and ${MAX_PRODUCT_IMAGES} product images.`)
+  if (files.length < 1 || files.length > MAX_IMAGES_PER_PRODUCT) {
+    throw new Error(`Choose between 1 and ${MAX_IMAGES_PER_PRODUCT} product images.`)
   }
   for (const file of files) {
     if (!file.size) {
