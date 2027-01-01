@@ -422,7 +422,7 @@ export default function Products({ onAdd }) {
                     <td className="px-3 py-3"><ProductState isActive={product.isActive} /></td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
-                        <button type="button" disabled={statusSubmitting} onClick={(event) => { event.stopPropagation(); openStatusConfirmation(product, product.isActive ? false : true) }} className="min-h-9 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
+                        <button type="button" disabled={statusSubmitting} onClick={(event) => { event.stopPropagation(); openStatusConfirmation(product, product.isActive ? false : true) }} className="min-h-9 rounded-md px-2 text-xs font-semibold text-slate-600  disabled:cursor-not-allowed disabled:opacity-40">{product.isActive ? "Deactivate" : "Activate"}</button>
                         <button type="button" disabled={!product.backendId || deletingIds.has(String(product.backendId))} onClick={(event) => { event.stopPropagation(); openDeleteModal(product) }} className="min-h-9 rounded-md px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50">Delete</button>
                       </div>
                     </td>
@@ -441,7 +441,7 @@ export default function Products({ onAdd }) {
                 aria-controls="admin-product-preview-dialog"
                 onClick={() => setPreviewProduct(product)}
                 onKeyDown={(event) => handleProductKeyDown(event, product)}
-                className="flex min-w-0 cursor-pointer gap-3 p-3 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1456F0] sm:p-4"
+                className="flex min-w-0 cursor-pointer gap-3 p-3  focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1456F0] sm:p-4"
               >
                 <ProductImage product={product} className="h-16 w-16" />
                 <div className="min-w-0 flex-1">
