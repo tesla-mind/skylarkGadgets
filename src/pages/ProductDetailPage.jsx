@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { useParams } from "react-router-dom"
 import { FiCheck, FiChevronRight } from "react-icons/fi"
 import { FaWhatsapp } from "react-icons/fa"
+import { SHOW_STOREFRONT_SKU } from "../config/features.js"
 import { formatNaira } from "../data/catalog.js"
 import { useCart } from "../hooks/useCart.js"
 import { ProductArtwork } from "../components/products/ProductArtwork.jsx"
@@ -129,7 +130,7 @@ export default function ProductDetailPage() {
         {product.description && <section className="mt-6"><h2 className="text-sm font-semibold">About this product</h2><p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">{product.description}</p></section>}
         {variants.length > 1 && <label className="mt-6 block text-sm font-semibold">Choose an option
           <select value={selectedVariantKey} onChange={(event) => setVariantSelection({ productId: product.id, key: event.target.value })} className="mt-2 h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal">
-            {variants.map((variant, index) => <option key={variantKeys[index]} value={variantKeys[index]}>{variant.sku || `Option ${index + 1}`} · {formatNaira(variant.price)}</option>)}
+            {variants.map((variant, index) => <option key={variantKeys[index]} value={variantKeys[index]}>{SHOW_STOREFRONT_SKU && variant.sku ? variant.sku : `Option ${index + 1}`} · {formatNaira(variant.price)}</option>)}
           </select>
         </label>}
         {variants.length > 0 && <section className="mt-6"><h2 className="text-sm font-semibold">Variants</h2><ul className="mt-3 space-y-3">{variants.map((variant, index) => {
@@ -137,7 +138,7 @@ export default function ProductDetailPage() {
           const isSelected = variantKeys[index] === selectedVariantKey
           return <li key={variantKeys[index]} className={`rounded-lg border p-3 ${isSelected ? "border-blue-400 bg-blue-50/40" : "border-slate-200"}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="text-sm font-semibold">{variant.sku ? `SKU: ${variant.sku}` : `Option ${index + 1}`}</p>
+              <p className="text-sm font-semibold">{SHOW_STOREFRONT_SKU && variant.sku ? `SKU: ${variant.sku}` : `Option ${index + 1}`}</p>
               <p className="text-sm font-semibold">{formatNaira(variant.price)}</p>
             </div>
             {attributes && <p className="mt-1 text-xs text-slate-600">{attributes}</p>}

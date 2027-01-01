@@ -1,8 +1,9 @@
 import { formatNaira, WHATSAPP_NUMBER } from "../../data/catalog.js"
+import { SHOW_STOREFRONT_SKU } from "../../config/features.js"
 
 function getVariantLabel(variant) {
   if (!variant) return ""
-  return variant.name || variant.title || variant.sku || variant.variantId || variant.id || ""
+  return variant.name || variant.title || (SHOW_STOREFRONT_SKU ? variant.sku : "") || ""
 }
 
 function getProductUrl(product) {
