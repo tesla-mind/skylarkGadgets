@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from "react"
-import { Navigate, Route, Routes, useNavigate } from "react-router-dom"
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import { logout, setSessionInvalidationHandler, validateSession } from "../../utils/admin/api.js"
+import { resetAdminViewport } from "../../utils/admin/viewport.js"
 import { useTheme } from "../../hooks/useTheme.js"
 import AdminLogin from "./AdminLogin.jsx"
 import AdminLayout from "../../components/admin/AdminLayout.jsx"
@@ -25,6 +26,7 @@ function AdminLoginThemeLock({ children }) {
 export default function AdminApp() {
   const [authed, setAuthed] = useState(false)
   const [checkingSession, setCheckingSession] = useState(true)
+  const { pathname } = useLocation()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -39,6 +41,10 @@ export default function AdminApp() {
       document.head.removeChild(meta)
     }
   }, [])
+
+  useEffect(() => {
+    if (authed) resetAdminViewport()
+  }, [authed, pathname])
 
   useEffect(() => {
     let active = true

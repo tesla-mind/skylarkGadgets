@@ -101,6 +101,11 @@
 .admin-app .font-admin {
   font-family: "Poppins", system-ui, sans-serif;
 }
+@media (max-width: 767px) {
+  .admin-font :is(input, select, textarea) {
+    font-size: 16px;
+  }
+}
 :root[data-theme="light"] .admin-dashboard-shell {
   --admin-shell-surface: #18253d;
   --admin-canvas: var(--admin-shell-surface);

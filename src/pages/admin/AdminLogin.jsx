@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { adminLogin } from "../../utils/admin/api.js";
 import { ADMIN_SESSION_NOTICE_KEY } from "../../services/apiClient.js"
+import { resetAdminViewport } from "../../utils/admin/viewport.js"
 
 
 function Icon({ name, size = 20, className = "" }) {
@@ -220,6 +221,7 @@ export default function AdminLogin({ onSuccess }) {
     setBusy(true);
     try {
       await adminLogin(email, password);
+      resetAdminViewport()
       onSuccess();
     } catch (err) {
       setError(err.message || "Sign in failed.");
