@@ -241,7 +241,7 @@ export default function AdminLogin({ onSuccess }) {
             <br />
             with <span>Ease</span>
           </h2>
-          <p className="mt-5 max-w-[390px] text-[clamp(15px,1.35vw,18px)] font-normal leading-[1.65] text-[#5B7FA3] md:mt-3 md:text-[15px] xl:mt-5 xl:text-[clamp(15px,1.35vw,18px)]">
+          <p className="mt-2 max-w-[390px] text-[clamp(15px,1.35vw,18px)] font-normal leading-[1.65] text-[#112f4d] md:mt-3 md:text-[15px] xl:mt-1 xl:text-[clamp(15px,1.35vw,18px)]">
             Upload products, manage orders, and grow your business.
           </p>
         </div>
