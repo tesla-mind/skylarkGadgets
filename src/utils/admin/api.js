@@ -83,17 +83,6 @@ function describeResponseShape(response) {
   return response === null ? "null" : typeof response
 }
 
-function redactDiagnosticData(value) {
-  if (Array.isArray(value)) return value.map(redactDiagnosticData)
-  if (!value || typeof value !== "object") return value
-  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [
-    key,
-    /secret|token|authorization|signature|api.?key/i.test(key)
-      ? "[redacted]"
-      : redactDiagnosticData(entry),
-  ]))
-}
-
 function messageFromErrorValue(value) {
   if (typeof value === "string") return value.trim()
   if (Array.isArray(value)) {
@@ -114,15 +103,6 @@ function getRootCause(error) {
   return cause
 }
 
-function adminGetLogTag(path) {
-  if (path === "/auth/me") return "[AUTH_ME]"
-  if (path === "/admin/categories") return "[CATEGORIES]"
-  if (path === "/brands") return "[BRANDS]"
-  if (path === "/attributes") return "[ATTRIBUTES]"
-  if (path.startsWith("/admin/products/")) return "[ADMIN_PRODUCT]"
-  return "[ADMIN_GET]"
-}
-
 async function request(path, config = {}, { includeHttpStatus = false } = {}) {
   const isLogin = path === "/auth/login"
   const token = isLogin ? null : getToken()
@@ -140,12 +120,6 @@ async function request(path, config = {}, { includeHttpStatus = false } = {}) {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
     })
-    if (String(config.method || "get").toLowerCase() === "get" && path !== "/admin/products") {
-      console.log(adminGetLogTag(path), {
-        url: path,
-        raw: redactDiagnosticData(response.data),
-      })
-    }
     return includeHttpStatus
       ? { responseData: response.data, httpStatus: response.status }
       : response.data
@@ -430,11 +404,6 @@ function normalizeReferences(data, prefix) {
 
 export async function getProducts() {
   const raw = await request("/admin/products")
-  const list = asList(raw)
-  console.log("[ADMIN_LIST]", {
-    raw: redactDiagnosticData(raw),
-    list: redactDiagnosticData(list),
-  })
   return normalizeProducts(raw)
 }
 
@@ -452,7 +421,6 @@ export async function getAttributes() {
 
 export async function getLiveProducts() {
   const raw = await request("/admin/products", { params: { isActive: true } })
-  console.log("[ADMIN_LIVE_PRODUCTS]", redactDiagnosticData(raw))
   return normalizeProducts(raw)
 }
 
@@ -557,31 +525,10 @@ export async function createProduct(product) {
 }
 
 export async function setProductStatus(id, nextIsActive) {
-  try {
-    const response = await request(`/products/${encodeURIComponent(id)}/status`, {
-      method: "PATCH",
-      data: { isActive: nextIsActive },
-    }, { includeHttpStatus: true })
-    if (import.meta.env.DEV) {
-      console.debug("[ADMIN_PRODUCT_STATUS]", {
-        productId: String(id),
-        requestedIsActive: nextIsActive,
-        httpStatus: response.httpStatus,
-        returnedIsActive: readConfirmedProductStatus(response.responseData),
-      })
-    }
-    return response
-  } catch (error) {
-    if (import.meta.env.DEV) {
-      console.debug("[ADMIN_PRODUCT_STATUS]", {
-        productId: String(id),
-        requestedIsActive: nextIsActive,
-        httpStatus: error?.status ?? error?.cause?.response?.status ?? null,
-        returnedIsActive: null,
-      })
-    }
-    throw error
-  }
+  return request(`/products/${encodeURIComponent(id)}/status`, {
+    method: "PATCH",
+    data: { isActive: nextIsActive },
+  }, { includeHttpStatus: true })
 }
 
 export async function setVariantStatus(productId, variantId, isActive) {

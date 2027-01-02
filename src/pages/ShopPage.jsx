@@ -50,7 +50,6 @@ export default function ShopPage() {
   const productKeys = createUniqueKeys(displayProducts, (product) => (
     product.productId ?? product.id ?? product._id ?? product.slug
   ), "shop-product")
-  console.log("[ShopPage Products]", displayProducts)
 
   return <main className="bg-[#F8FAFC]">
     <section className="bg-[#0B1526] text-white"><div className="mx-auto max-w-[1280px] px-3 py-12 sm:px-6 lg:px-8"><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F5C518]">EXPLORE THE COLLECTION</p><h1 className="mt-3 text-4xl font-semibold leading-tight tracking-[-0.025em] sm:text-5xl">{category?.title || "Shop all"}</h1><p className="mt-3 text-sm font-normal leading-relaxed text-slate-300">{category?.tagline || "Good things for the everyday."}</p></div></section>

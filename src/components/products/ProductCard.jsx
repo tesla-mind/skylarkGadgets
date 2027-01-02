@@ -5,7 +5,6 @@ import { formatNaira, getCategory } from "../../data/catalog.js"
 import { ProductArtwork } from "./ProductArtwork.jsx"
 
 export default function ProductCard({ product, variant = "light" }) {
-  console.log("[ProductCard]", product)
   const { addItem } = useCart()
   const dark = variant === "dark"
   const categoryTitle = product.categoryTitle || getCategory(product.category)?.title || "Category pending"

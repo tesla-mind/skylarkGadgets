@@ -73,7 +73,6 @@ export default function SearchPage() {
   const resultKeys = createUniqueKeys(results, (product) => (
     product.productId ?? product.id ?? product._id ?? product.slug
   ), "search-product")
-  console.log("[SearchPage Products]", results)
 
   const updateQuery = (value) => {
     const search = value ? `?q=${encodeURIComponent(value)}` : ""

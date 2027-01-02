@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { lazy, Suspense, useEffect } from "react"
 import { Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { CartProvider } from "./context/storefront/CartContext.jsx"
 import StorefrontLayout from "./components/layout/StorefrontLayout.jsx"
@@ -10,7 +10,8 @@ import NotFoundPage from "./pages/NotFoundPage.jsx"
 import ProductDetailPage from "./pages/ProductDetailPage.jsx"
 import SearchPage from "./pages/SearchPage.jsx"
 import ShopPage from "./pages/ShopPage.jsx"
-import AdminApp from "./pages/admin/AdminApp.jsx"
+
+const AdminApp = lazy(() => import("./pages/admin/AdminApp.jsx"))
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -51,7 +52,14 @@ export default function AppRoutes() {
           <Route path="contact" element={<ContactPage />} />
           <Route path="genuine-products" element={<GenuineProductsPage />} />
         </Route>
-        <Route path="/admin/*" element={<AdminApp />} />
+        <Route
+          path="/admin/*"
+          element={(
+            <Suspense fallback={<div role="status" className="grid min-h-screen place-items-center">Loading Admin dashboard…</div>}>
+              <AdminApp />
+            </Suspense>
+          )}
+        />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </>

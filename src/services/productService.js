@@ -104,7 +104,6 @@ function asList(data, transform) {
 export const productService = {
   async getProducts() {
     const { data } = await apiClient.get("/products")
-    console.log("[PRODUCTS_ALL]", data)
     return asList(data, normalizeProduct)
   },
   async getProductById(id) {
@@ -112,7 +111,6 @@ export const productService = {
       throw new Error("A product ID is required to load product details.")
     }
     const { data } = await apiClient.get(`/products/${encodeURIComponent(id)}`)
-    console.log("[PRODUCT_BY_ID]", data)
     const product = unwrapProductResponse(data)
     return product ? normalizeProduct(product) : null
   },
@@ -120,13 +118,11 @@ export const productService = {
     const { data } = await apiClient.get("/products", {
       params: { search: query, category: categoryId },
     })
-    console.log("[PRODUCTS_SEARCH]", data)
     const items = asList(data, normalizeProduct)
     return { items, total: data?.total || items.length }
   },
   async getCategories() {
     const { data } = await apiClient.get("/categories")
-    console.log("[CATEGORIES]", data)
     return filterVisibleCategories(asList(data, normalizeCategoryRecord))
   },
 }

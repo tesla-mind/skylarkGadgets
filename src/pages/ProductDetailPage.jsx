@@ -75,8 +75,6 @@ export default function ProductDetailPage() {
   const relatedKeys = createUniqueKeys(related, (entry) => (
     entry.productId || entry.id || entry._id || entry.slug
   ), "related-product")
-  console.log("[ProductDetailPage Product]", product)
-  console.log("[ProductDetailPage Related]", related)
   const productImages = product.imageGallery?.length
     ? product.imageGallery
     : product.imageUrl ? [{ imageFile: product.imageUrl, imageUrl: product.imageUrl }] : []
