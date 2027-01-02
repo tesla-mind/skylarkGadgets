@@ -59,6 +59,7 @@
   --admin-muted: var(--muted);
   --admin-hover: var(--surface-2);
   --admin-profile-surface: var(--surface-2);
+  --admin-card-surface: var(--surface);
 }
 .admin-product-form .admin-product-field {
   border-color: #94a3b8;
@@ -103,19 +104,22 @@
   }
 }
 :root[data-theme="light"] .admin-dashboard-shell {
-  --admin-shell-surface: #18253d;
+  --admin-shell-surface: #e5e9f0;
   --admin-canvas: var(--admin-shell-surface);
   --admin-sidebar: var(--admin-shell-surface);
   --admin-header: var(--admin-shell-surface);
-  --admin-border: rgba(255, 255, 255, 0.14);
-  --admin-text: #f2f5fc;
-  --admin-muted: #c4cde0;
-  --admin-hover: rgba(255, 255, 255, 0.1);
-  --admin-profile-surface: #202e45;
-  --surface: #ffffff;
-  --surface-2: #f3f6fb;
-  --line: #dce4ef;
-  --muted: #65758b;
+  --admin-border: #cbd5e1;
+  --admin-text: #0f172a;
+  --admin-muted: #475569;
+  --admin-hover: #dbe2eb;
+  --admin-profile-surface: #f4f6f9;
+  --admin-card-surface: #f8fafc;
+  --admin-subtle-surface: #f4f6f9;
+  --admin-subtle-strong: #e8edf3;
+  --surface: #f8fafc;
+  --surface-2: #f4f6f9;
+  --line: #cbd5e1;
+  --muted: #475569;
 }
 .admin-dashboard-shell .admin-chrome .text-slate-600,
 .admin-dashboard-shell .admin-chrome .text-slate-500,
@@ -153,7 +157,27 @@
   color: var(--admin-text);
 }
 :root[data-theme="light"] .admin-dashboard-shell main .bg-white {
+  background-color: var(--admin-card-surface);
   color: var(--text);
+}
+:root[data-theme="light"] .admin-dashboard-shell main .bg-slate-50 {
+  background-color: var(--admin-subtle-surface);
+}
+:root[data-theme="light"] .admin-dashboard-shell main .bg-slate-100 {
+  background-color: var(--admin-subtle-strong);
+}
+:root[data-theme="light"] .admin-dashboard-shell main .border-slate-200 {
+  border-color: var(--admin-border);
+}
+:root[data-theme="light"] .admin-dashboard-shell .admin-nav-link[aria-current="page"] {
+  background-color: #cbd5e1;
+  color: #0f172a;
+}
+:root[data-theme="light"] .admin-dashboard-shell .admin-quick-link[aria-current="page"] > span:first-child {
+  background-color: #475569;
+}
+:root[data-theme="light"] .admin-dashboard-shell .admin-logo-link {
+  background-color: var(--admin-card-surface);
 }
 
 * { box-sizing: border-box; }

@@ -175,8 +175,7 @@ export default function AdminLayout({ onLogout }) {
           <Link
             to="/admin"
             aria-label="Admin dashboard"
-            className="inline-flex max-w-full rounded-md bg-white px-2 py-1"
-            style={{ backgroundColor: "#fff" }}
+            className="admin-logo-link inline-flex max-w-full rounded-md bg-white px-2 py-1"
           >
             <img
               src="/SkylarkLogo2.svg"
@@ -246,8 +245,7 @@ export default function AdminLayout({ onLogout }) {
               to="/admin"
               aria-label="Admin dashboard"
               onClick={() => setDrawerOpen(false)}
-              className="inline-flex max-w-full rounded-md bg-white px-2 py-1"
-              style={{ backgroundColor: "#fff" }}
+              className="admin-logo-link inline-flex max-w-full rounded-md bg-white px-2 py-1"
             >
               <img
                 src="/SkylarkLogo2.svg"
