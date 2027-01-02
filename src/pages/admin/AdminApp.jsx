@@ -9,6 +9,7 @@ import Products from "./Products.jsx"
 import ProductForm from "./ProductForm.jsx"
 import Orders from "./Orders.jsx"
 import Settings from "./Settings.jsx"
+import ChangePassword from "./ChangePassword.jsx"
 
 function AdminLoginThemeLock({ children }) {
   const { setThemeOverride } = useTheme()
@@ -73,7 +74,7 @@ export default function AdminApp() {
 
   return (
     <div
-      className={`fixed inset-0 z-[9999] overflow-auto ${authed ? "" : "bg-[#060B17] text-white"}`}
+      className={`admin-app admin-font fixed inset-0 z-[9999] overflow-auto ${authed ? "" : "bg-[#060B17] text-white"}`}
       style={authed ? { backgroundColor: "var(--bg)", color: "var(--text)" } : undefined}
     >
       {checkingSession ? (
@@ -93,6 +94,7 @@ export default function AdminApp() {
             <Route path="products/new" element={<ProductForm />} />
             <Route path="orders" element={<Orders />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="change-password" element={<ChangePassword />} />
             <Route path="login" element={<Navigate to="/admin" replace />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>

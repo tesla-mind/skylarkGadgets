@@ -22,9 +22,9 @@ export default function Footer() {
         <div>
           <h2 className="mt-1 text-sm font-semibold text-[var(--text)]">Social media</h2>
           <ul className="mt-1 space-y-1">
-            <li><a href="https://instagram.com/skylarksplace" target="_blank" rel="noopener noreferrer" className="text-sm leading-relaxed text-[var(--muted)] transition hover:text-[var(--text)]">@skylarksplace</a></li>
-            <li><a href="https://x.com/SkylarksPlace" target="_blank" rel="noopener noreferrer" className="text-sm leading-relaxed text-[var(--muted)] transition hover:text-[var(--text)]">@SkylarksPlace</a></li>
-            <li><a href="https://www.tiktok.com/@skylarksplace" target="_blank" rel="noopener noreferrer" className="text-sm leading-relaxed text-[var(--muted)] transition hover:text-[var(--text)]">@skylarksplace</a></li>
+            <li><a href="https://instagram.com/skylarksplace" target="_blank" rel="noopener noreferrer" className="text-blue-500 text-sm leading-relaxed text-[var(--muted)] transition hover:text-blue-300">Instagram @skylarksplace</a></li>
+            <li><a href="https://x.com/SkylarksPlace" target="_blank" rel="noopener noreferrer" className="text-blue-500 text-sm leading-relaxed text-[var(--muted)] transition hover:text-blue-300">X @SkylarksPlace</a></li>
+            <li><a href="https://www.tiktok.com/@skylarksplace" target="_blank" rel="noopener noreferrer" className="text-blue-500 text-sm leading-relaxed text-[var(--muted)] transition hover:text-blue-300">tiktok @skylarksplace</a></li>
           </ul>
         </div>
         <div>

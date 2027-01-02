@@ -93,7 +93,7 @@ export default function AdminProductPreviewModal({ product, categoryLabel, onClo
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] grid place-items-center bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6"
+      className="admin-font fixed inset-0 z-[9999] grid place-items-center bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}

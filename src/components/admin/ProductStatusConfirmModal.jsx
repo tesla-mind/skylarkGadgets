@@ -44,7 +44,7 @@ export default function ProductStatusConfirmModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[10000] grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      className="admin-font fixed inset-0 z-[10000] grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm"
       onClick={(event) => {
         if (event.target === event.currentTarget && !isSubmitting) onCancel()
       }}

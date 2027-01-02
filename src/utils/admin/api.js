@@ -189,6 +189,26 @@ export async function adminLogin(email, password) {
   return true
 }
 
+export async function changeAdminPassword({ currentPassword, newPassword }) {
+  const { responseData, httpStatus } = await request("/auth/password", {
+    method: "PATCH",
+    data: { currentPassword, newPassword },
+    headers: { "Content-Type": "application/json" },
+  }, { includeHttpStatus: true })
+  const responseBody = unwrapResponseData(responseData)
+
+  if (
+    httpStatus !== 200
+    || responseBody?.status !== "success"
+    || typeof responseBody.message !== "string"
+    || !responseBody.message.trim()
+  ) {
+    throw new Error(messageFromErrorValue(responseBody) || "The server did not confirm the password change.")
+  }
+
+  return responseBody.message
+}
+
 export async function validateSession() {
   if (!getToken()) return false
   try {

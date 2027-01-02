@@ -4,6 +4,7 @@ import {
   FiBox,
   FiHelpCircle,
   FiHome,
+  FiKey,
   FiMenu,
   FiPackage,
   FiPlus,
@@ -19,6 +20,7 @@ const NAV_ITEMS = [
   { to: "/admin/overview", label: "Overview", icon: <FiHome aria-hidden /> },
   { to: "/admin/products", label: "Catalog & Products", icon: <FiBox aria-hidden /> },
   { to: "/admin", label: "Post Product", icon: <FiPlus aria-hidden /> },
+  { to: "/admin/change-password", label: "Change Password", icon: <FiKey aria-hidden /> },
 ]
 
 const COMING_SOON = [
@@ -39,7 +41,7 @@ function isItemActive(item, pathname) {
 }
 
 function navItemClass(active) {
-  return `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition ${
+  return `admin-nav-link flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition ${
     active
       ? "bg-[#1456F0] text-white"
       : "text-slate-600  hover:text-[#0B1526]"
@@ -164,11 +166,24 @@ export default function AdminLayout({ onLogout }) {
   }, [drawerOpen])
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: "var(--bg)", color: "var(--text)" }}>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-slate-200 bg-white px-4 py-5 xl:w-64 lg:flex">
+    <div className="admin-dashboard-shell admin-font min-h-screen" style={{ backgroundColor: "var(--admin-canvas)", color: "var(--admin-text)" }}>
+      <aside
+        className="admin-chrome admin-sidebar fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r px-4 py-5 xl:w-64 lg:flex"
+        style={{ backgroundColor: "var(--admin-sidebar)", borderColor: "var(--admin-border)", color: "var(--admin-text)" }}
+      >
         <div className="px-2">
-          <Link to="/admin" className="block text-lg font-bold tracking-[-0.03em] text-[#0B1526]">
-            SkyLarksPlace.
+          <Link
+            to="/admin"
+            aria-label="Admin dashboard"
+            className="inline-flex max-w-full rounded-md bg-white px-2 py-1"
+            style={{ backgroundColor: "#fff" }}
+          >
+            <img
+              src="/SkylarkLogo2.svg"
+              alt="SkyLarksPlace"
+              draggable="false"
+              className="h-7 w-auto max-w-[180px] object-contain"
+            />
           </Link>
           <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
             Admin Dashboard
@@ -220,13 +235,27 @@ export default function AdminLayout({ onLogout }) {
         aria-label="Admin navigation drawer"
         aria-hidden={!drawerOpen}
         inert={!drawerOpen || undefined}
-        className={`fixed inset-y-0 left-0 z-50 flex w-[min(84vw,320px)] flex-col border-r border-slate-200 bg-white p-4 shadow-xl transition-transform lg:hidden ${
+        className={`admin-chrome admin-sidebar fixed inset-y-0 left-0 z-50 flex w-[min(84vw,320px)] flex-col border-r p-4 shadow-xl transition-transform lg:hidden ${
           drawerOpen ? "translate-x-0" : "-translate-x-full"
         }`}
+        style={{ backgroundColor: "var(--admin-sidebar)", borderColor: "var(--admin-border)", color: "var(--admin-text)" }}
       >
         <div className="flex items-start justify-between border-b border-slate-200 pb-4">
           <div>
-            <p className="text-lg font-bold tracking-[-0.03em]">SkyLarksPlace.</p>
+            <Link
+              to="/admin"
+              aria-label="Admin dashboard"
+              onClick={() => setDrawerOpen(false)}
+              className="inline-flex max-w-full rounded-md bg-white px-2 py-1"
+              style={{ backgroundColor: "#fff" }}
+            >
+              <img
+                src="/SkylarkLogo2.svg"
+                alt="SkyLarksPlace"
+                draggable="false"
+                className="h-7 w-auto max-w-[180px] object-contain"
+              />
+            </Link>
             <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Admin</p>
           </div>
           <button
@@ -256,7 +285,10 @@ export default function AdminLayout({ onLogout }) {
       </aside>
 
       <div className="min-h-screen lg:pl-60 xl:pl-64">
-        <header className="sticky top-0 z-20 border-b" style={{ backgroundColor: "var(--surface)", borderColor: "var(--line)" }}>
+        <header
+          className="admin-chrome sticky top-0 z-20 border-b"
+          style={{ backgroundColor: "var(--admin-header)", borderColor: "var(--admin-border)", color: "var(--admin-text)" }}
+        >
           <div className="flex h-16 items-center gap-2 px-3 sm:px-5 lg:px-6">
             <button
               type="button"
@@ -305,8 +337,12 @@ export default function AdminLayout({ onLogout }) {
               <FiHelpCircle aria-hidden />
             </button>
             <ThemeSelector className="w-[88px] sm:w-28" />
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E8EEFF] text-xs font-bold text-[#1456F0]" aria-label="Admin profile">
-              A
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E8EEFF]">
+              <img
+                src="/skylarkLogo.svg"
+                alt="SkyLarksPlace"
+                className="h-5 w-5 object-contain"
+              />
             </span>
           </div>
           {showSearch && (
@@ -327,7 +363,11 @@ export default function AdminLayout({ onLogout }) {
         </main>
       </div>
 
-      <nav aria-label="Admin quick navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav
+        aria-label="Admin quick navigation"
+        className="admin-chrome fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
+        style={{ backgroundColor: "var(--admin-header)", borderColor: "var(--admin-border)", color: "var(--admin-text)" }}
+      >
         {[
           { to: "/admin/overview", label: "Overview", icon: <FiHome aria-hidden /> },
           { to: "/admin/products", label: "Catalog", icon: <FiBox aria-hidden /> },
@@ -343,7 +383,7 @@ export default function AdminLayout({ onLogout }) {
               to={item.to}
               onClick={() => setDrawerOpen(false)}
               aria-current={active ? "page" : undefined}
-              className={`relative flex min-h-14 flex-col items-center justify-center gap-1 text-[10px] font-medium ${
+              className={`admin-quick-link relative flex min-h-14 flex-col items-center justify-center gap-1 text-[10px] font-medium ${
                 active ? "text-[#1456F0]" : "text-slate-500"
               }`}
             >

@@ -54,6 +54,107 @@
   --accent-pop-text: #070d19;
 }
 
+.admin-dashboard-shell {
+  --admin-canvas: var(--bg);
+  --admin-sidebar: var(--surface);
+  --admin-header: var(--surface);
+  --admin-border: var(--line);
+  --admin-text: var(--text);
+  --admin-muted: var(--muted);
+  --admin-hover: var(--surface-2);
+  --admin-profile-surface: var(--surface-2);
+}
+.admin-product-form .admin-product-field {
+  border-color: #94a3b8;
+}
+.admin-product-form .admin-product-field:hover:not(:disabled) {
+  border-color: #64748b;
+}
+.admin-product-form .admin-product-field:focus {
+  border-color: #1d4ed8;
+}
+.admin-product-form .admin-product-dropzone {
+  border-color: #94a3b8;
+}
+.admin-product-form .admin-product-dropzone:hover:not(:disabled) {
+  border-color: #3b82f6;
+}
+:root[data-theme="dark"] .admin-product-form .admin-product-field {
+  border-color: #64748b;
+}
+:root[data-theme="dark"] .admin-product-form .admin-product-field:hover:not(:disabled) {
+  border-color: #94a3b8;
+}
+:root[data-theme="dark"] .admin-product-form .admin-product-field:focus {
+  border-color: #60a5fa;
+}
+:root[data-theme="dark"] .admin-product-form .admin-product-dropzone {
+  border-color: #64748b;
+}
+:root[data-theme="dark"] .admin-product-form .admin-product-dropzone:hover:not(:disabled) {
+  border-color: #60a5fa;
+}
+.admin-font {
+  font-family: "Poppins", system-ui, sans-serif;
+}
+.admin-font :is(input, button, select, textarea, table),
+.admin-app .font-admin {
+  font-family: "Poppins", system-ui, sans-serif;
+}
+:root[data-theme="light"] .admin-dashboard-shell {
+  --admin-shell-surface: #18253d;
+  --admin-canvas: var(--admin-shell-surface);
+  --admin-sidebar: var(--admin-shell-surface);
+  --admin-header: var(--admin-shell-surface);
+  --admin-border: rgba(255, 255, 255, 0.14);
+  --admin-text: #f2f5fc;
+  --admin-muted: #c4cde0;
+  --admin-hover: rgba(255, 255, 255, 0.1);
+  --admin-profile-surface: #202e45;
+  --surface: #ffffff;
+  --surface-2: #f3f6fb;
+  --line: #dce4ef;
+  --muted: #65758b;
+}
+.admin-dashboard-shell .admin-chrome .text-slate-600,
+.admin-dashboard-shell .admin-chrome .text-slate-500,
+.admin-dashboard-shell .admin-chrome .text-slate-400,
+.admin-dashboard-shell .admin-chrome .text-slate-300 {
+  color: var(--admin-muted);
+}
+.admin-dashboard-shell .admin-chrome .admin-chrome-brand {
+  color: var(--admin-text);
+}
+.admin-dashboard-shell .admin-sidebar .bg-slate-50 {
+  background-color: var(--admin-profile-surface);
+}
+.admin-dashboard-shell .admin-sidebar .bg-slate-100 {
+  background-color: var(--admin-hover);
+}
+.admin-dashboard-shell .admin-chrome .border-slate-200 {
+  border-color: var(--admin-border);
+}
+.admin-dashboard-shell .admin-chrome button:hover {
+  background-color: var(--admin-hover);
+  color: var(--admin-text);
+}
+.admin-dashboard-shell .admin-chrome a:hover {
+  color: var(--admin-text);
+}
+.admin-dashboard-shell .admin-nav-link:not([aria-current="page"]) {
+  color: var(--admin-muted);
+}
+.admin-dashboard-shell .admin-nav-link:not([aria-current="page"]):hover {
+  background-color: var(--admin-hover);
+  color: var(--admin-text);
+}
+.admin-dashboard-shell .admin-quick-link[aria-current="page"] {
+  color: var(--admin-text);
+}
+:root[data-theme="light"] .admin-dashboard-shell main .bg-white {
+  color: var(--text);
+}
+
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 html[data-theme="light"] { color-scheme: light; }

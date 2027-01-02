@@ -267,7 +267,6 @@ export default function AdminLogin({ onSuccess }) {
 
           <div>
             <label htmlFor="admin-email" className="flex min-h-[22px] items-center gap-2 text-sm font-semibold text-[#102D4F]">
-              <Icon name="mail" size={18} />
               Email
             </label>
             <div className="relative mt-[7px]">
@@ -280,14 +279,13 @@ export default function AdminLogin({ onSuccess }) {
                 autoComplete="username"
                 required
                 placeholder="you@example.com"
-                className="block h-[54px] w-full rounded-full border border-[#DCE8F3] bg-[linear-gradient(110deg,#FFFFFF,#F3F7FB)] py-0 pl-[47px] pr-[47px] font-[inherit] text-sm text-[#102D4F] outline-none placeholder:text-[#5B7FA3] focus:border-[#174A7E] focus:bg-white focus:shadow-[0_0_0_4px_rgba(40,96,144,0.13)]"
+                className="block h-[54px] w-full rounded-full border border-[#DCE8F3] bg-[linear-gradient(110deg,#FFFFFF,#F3F7FB)] py-0 pl-[47px] pr-[40px] font-[inherit] text-sm text-[#102D4F] outline-none placeholder:text-[#5B7FA3] focus:border-[#174A7E] focus:bg-white focus:shadow-[0_0_0_4px_rgba(40,96,144,0.13)]"
               />
             </div>
           </div>
 
           <div className="mt-4">
             <label htmlFor="admin-password" className="flex min-h-[22px] items-center gap-2 text-sm font-semibold text-[#102D4F]">
-              <Icon name="lock" size={18} />
               Password
             </label>
             <div className="relative mt-[7px]">
@@ -329,12 +327,11 @@ export default function AdminLogin({ onSuccess }) {
             {busy ? "Signing in…" : "Sign In"}
           </button>
 
-          <div className="mt-4 flex items-center gap-3 text-center text-xs font-medium leading-[1.4] text-[#5B7FA3] before:h-px before:flex-1 before:bg-[#DCE8F3] before:content-[''] after:h-px after:flex-1 after:bg-[#DCE8F3] after:content-['']">
+          <div className="mt-4 flex items-center gap-3 text-center text-xs font-medium leading-[1.4] text-[#177ce0] before:h-px before:flex-1 before:bg-[#DCE8F3] before:content-[''] after:h-px after:flex-1 after:bg-[#DCE8F3] after:content-['']">
             <span className="whitespace-nowrap">Secure access for administrators</span>
           </div>
 
-          <footer className="mt-3 flex items-center justify-center gap-[9px] text-xs font-medium text-[#5B7FA3]">
-            <Icon name="shield" size={20} />
+          <footer className="mt-3 flex items-center justify-center gap-[9px] text-xs font-medium text-[#177ce0]">
             <span>Skylark's Place © {new Date().getFullYear()}</span>
           </footer>
         </form>

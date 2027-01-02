@@ -32,7 +32,7 @@ import { productMatchesSearch } from "../../utils/admin/search.js"
 import { createUniqueKeys } from "../../utils/uniqueKeys.js"
 import { useCatalogStore } from "../../store/useCatalogStore.js"
 
-const INPUT = "mt-1.5 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+const INPUT = "admin-product-field mt-1.5 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 transition-colors hover:border-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/40"
 const CARD = "rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
 const PAGE_SIZE = 5
 const MAX_IMAGES = MAX_IMAGES_PER_PRODUCT
@@ -876,7 +876,7 @@ export default function ProductForm() {
   if (loading) return <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">Loading catalog…</p>
 
   return (
-    <div className="space-y-5">
+    <div className="admin-product-form space-y-5">
       {uploadToastVisible && (
         <div role="status" aria-live="polite" className="fixed right-4 top-4 z-50 flex items-center gap-4 rounded-lg bg-emerald-700 px-4 py-3 text-sm font-semibold text-white shadow-lg">
           <span>{uploadToastMessage}</span>
@@ -990,7 +990,7 @@ export default function ProductForm() {
                         type="button"
                         onClick={() => fileRef.current?.click()}
                         disabled={busy || validatingImages || Boolean(createdProductId)}
-                        className="flex aspect-square flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 px-2 text-center transition hover:border-blue-400 hover:bg-blue-50/40 disabled:opacity-60"
+                        className="admin-product-dropzone flex aspect-square flex-col items-center justify-center rounded-lg border border-dashed border-slate-400 bg-slate-50 px-2 text-center transition hover:border-blue-500 hover:bg-blue-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 focus-visible:ring-offset-2 disabled:opacity-60"
                       >
                         <FiUpload aria-hidden className="text-lg text-slate-500" />
                         <span className="mt-2 text-xs font-semibold text-slate-700">+ Add photo</span>
